@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ParsedAddressedMessage:
+    """Decoded components of an APRS addressed text message.
+
+    Attributes:
+        addressee: Trimmed destination callsign or group (e.g., "ALL").
+        text: Message body following the second colon (e.g., SAFER 247 tag and body).
+    """
+
+    addressee: str
+    text: str
+
+
+def parse_addressed_message(info_field: str) -> ParsedAddressedMessage | None:
+    """Parse an APRS addressed message in `:ADDRESSEE:text` format."""
+    cleaned = info_field.lstrip().rstrip("\x00\r\n")
+    # Keep printable ASCII only (0x20..0x7E)
+    ascii_chars = []
+    for ch in cleaned:
+        if 32 <= ord(ch) <= 126:
+            ascii_chars.append(ch)
+        else:
+            break
+    cleaned = "".join(ascii_chars)
+
+    if not cleaned.startswith(":"):
+        return None
+
+    rest = cleaned[1:]
+    colon_idx = rest.find(":")
+
+    if colon_idx < 1 or colon_idx > 9:
+        return None
+
+    addressee = rest[:colon_idx].strip()
+
+    if not addressee:
+        return None
+
+    return ParsedAddressedMessage(addressee=addressee, text=rest[colon_idx + 1 :])
