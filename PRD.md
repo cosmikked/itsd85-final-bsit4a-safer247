@@ -46,6 +46,21 @@ The system reconciles **offline RF field communication** with **modern web deplo
 - **No modifications to `../mobile/` wire protocol** (mobile stays pure shared broadcast to `ALL`; existing Android APK works unmodified).
 - **No code or UI reused from `../web/`.**
 
+### 2.3 Locked Technology Stack (100% Free & Open-Source)
+
+| Layer | Technology | Role in SAFER 247 |
+| --- | --- | --- |
+| **Frontend (Web)** | **React + Vite + Tailwind CSS** | Responsive SPA (`360 px` + desktop), built to static files served by Nginx. |
+| **Maps, Charts & Exports** | **Leaflet + OpenStreetMap**, **Recharts**, **SheetJS (`xlsx`)**, **jsPDF** | Interactive map (Incident Markers, Responder Tracking, 24-Barangay Heatmap), dashboard analytics, and CSV/XLSX/PDF exports. |
+| **Backend REST API** | **Python 3.12 + FastAPI + Uvicorn** | `/api/v1/*` JSON REST API, auto-generated OpenAPI 3 (`/api/docs`), Argon2 + Pure JWT Bearer auth, and SSE live updates. |
+| **Database & GIS** | **PostgreSQL 17 + PostGIS** | Relational database (11 tables) + spatial queries (`ST_Contains` barangay auto-resolution, `ST_Distance` nearest responders). |
+| **ORM & Migrations** | **SQLAlchemy 2.0 + GeoAlchemy2 + Alembic** | Parameterized ORM queries (SQLi protection) and versioned schema migrations. |
+| **Enabling Tech (`rf-gateway`)** | **Linux Direwolf**, **`pyham_kiss`**, **`pyham_ax25`**, SAFER 247 APRS L3 codecs | Containerized 1200-baud Bell 202 AFSK / AX.25 / APRS audio demodulator & modulator. |
+| **Mobile App (`../mobile/`)** | **Android (Kotlin + Jetpack Compose + Java DSP: `javAX25`)** | Offline field responder app transmitting/receiving acoustic APRS audio. |
+| **Testing & Linting** | **Pytest + httpx + pytest-cov**, **Ruff**, **Vitest + React Testing Library**, **ESLint** | Automated backend (`≥ 60%` coverage) & frontend tests and CI lint gates. |
+| **Containers & Proxy** | **Docker + Docker Compose + Caddy** | Single `docker compose up -d` stack; Caddy serves `/` and `/api/*` as the only open port (`:8080`). |
+| **Hosting & CI/CD** | **Ubuntu VM + Cloudflare Tunnel + GitHub Actions (self-hosted runner)** | Free stable public HTTPS URL and automated lint, test, migrate, and deploy on merge to `main`. |
+
 ---
 
 ## 3. User Roles & Permissions Matrix (`B4`, `F5`)
