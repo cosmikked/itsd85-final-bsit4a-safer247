@@ -1,0 +1,137 @@
+# SAFER 247 (ITSD 85 Edition) — Build Phases & Sprint Plan
+
+> **Reference Spec:** [PRD.md](./PRD.md)  
+> **Target Completion:** December 1, 2026  
+> **Division of Labor:** Phases 0–5 are built in `itsd85/` (ready to commit/PR); Phase 6 covers your Ubuntu VM, GitHub Actions runner, Cloudflare Tunnel, live acoustic verification with `../mobile/`, and `v1.0` release.
+
+---
+
+## Phase 0 — Project Scaffolding & Asset Import
+**Goal:** Establish a clean, ITSD 85-compliant repo root inside `itsd85/` without touching `../radio-web/` or `../web/`.
+
+- [ ] Create directory layout (`backend/`, `rf-gateway/`, `frontend/`, `deploy/`, `docs/03-api/`, `scripts/`, `.github/workflows/`).
+- [ ] Copy official 24-barangay GeoJSON (`san-fernando-barangays.geojson`) into `backend/data/san-fernando-barangays.geojson`.
+- [ ] Copy verified Python APRS RX codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`) into `backend/app/radio/` (and strip SSTV/Windows-only paths).
+- [ ] Create root `.gitignore` (excluding `.env`, `.venv/`, `node_modules/`, `dist/`, `__pycache__/`, `.runtime/`) and `.env.example` with dummy values for every required variable (`Q5`).
+
+**Exit Gate:** Clean folder structure exists; `san-fernando-barangays.geojson` and `radio/` codecs are in place; zero secrets committed.
+
+---
+
+## Phase 1 — `rf-gateway` Container (Linux Direwolf + Bell 202 AFSK HTTP Bridge)
+**Goal:** Deliver the standalone, zero-cost enabling-technology container (`T1`, `T2`, `T3`) that runs purely on software PCM/WAV streams inside Linux Docker (zero Windows/VM sound-card dependencies).
+
+- [ ] Build `backend/app/radio/aprs_tx.py` (AX.25 UI frame + APRS `[QM]`/`[IR]`/`[BCN]` encoder matching `../mobile/aprs-core` 1-to-1).
+- [ ] Build `rf-gateway/Dockerfile` (Debian slim + `direwolf` + Python 3.12 + `pyham_kiss` + `pyham_ax25` + FastAPI/Uvicorn).
+- [ ] Implement `rf-gateway/server.py` (internal port `:8100`, never published outside Docker):
+  - `GET /health` — reports Direwolf process + KISS TCP `:8001` status.
+  - `POST /decode-audio` — accepts 48 kHz mono `PCM16` / WAV audio, feeds Direwolf UDP `:7355` (or headless `atest` fallback), captures decoded AX.25 frames over KISS, and returns parsed JSON packets.
+  - `POST /encode-afsk` — modulates an outgoing AX.25/APRS frame into a 48 kHz mono `PCM16` Bell 202 AFSK WAV (600 ms TXDELAY lead-in + closing flags).
+- [ ] Verify round-trip audio decoding against `../mobile/aprs-core/build/test-wavs/` (`bcn_gps.wav`, `ir_gps.wav`, `qm_gps.wav`, `qm_nogps.wav`).
+
+**Exit Gate:** `rf-gateway` container builds cleanly on Linux, decodes all 4 Android test WAVs accurately, and encodes playable Bell 202 AFSK WAVs.
+
+---
+
+## Phase 2 — Database Schema, PostGIS Migrations & Seed Data (`D1–D3`)
+**Goal:** Stand up all 11 normalized PostgreSQL 17 + PostGIS tables via Alembic migrations and seed realistic San Fernando, Bukidnon data.
+
+- [ ] Configure SQLAlchemy 2.0 + GeoAlchemy2 + Alembic (`backend/app/db/models.py`, `session.py`, `alembic/`):
+  - Tables: `users` (`admin` | `dispatcher`), `barangays` (`MULTIPOLYGON` + `POINT`), `incident_types` (fixed 5 RF codes), `responders` (`is_registered` flag), `responder_locations`, `messages`, `message_transmission_attempts`, `advisory_templates`, `incident_reports` (`responder_id`, `assigned_responder_id`, 4 statuses), `incident_notes`, `system_settings`.
+- [ ] Generate clean initial Alembic migration (`0001_initial_schema.py`) with PKs, FKs, unique/check constraints, and GiST spatial indexes.
+- [ ] Build idempotent `backend/app/db/seed.py`:
+  - Loads all **24 official San Fernando barangays** from `backend/data/san-fernando-barangays.geojson` (`ST_Multi(ST_GeomFromGeoJSON(...))` + `ST_Centroid(...)`).
+  - Seeds the **5 fixed RF incident types** (`FRE`, `FLD`, `VEH`, `MED`, `LND`).
+  - Seeds **2 demo accounts** (`admin`, `dispatcher` with Argon2 hashes), **5 registered responders** with beacon tracks, **4 advisory templates**, **15 sample incidents**, sample messages, and default HQ settings (`7.9186, 125.3286`, station `S247`).
+
+**Exit Gate:** `alembic upgrade head && python -m app.db.seed` succeeds cleanly on a fresh PostGIS container; `ST_Contains` resolves `(7.9186, 125.3286)` to **Halapitan**.
+
+---
+
+## Phase 3 — FastAPI `/api/v1` REST Backend (`B1–B9`, `Q4`)
+**Goal:** Implement the complete REST API conforming strictly to ITSD 85 Section 6 standards.
+
+- [ ] **Core Infrastructure:**
+  - Argon2 password hashing + **Pure JWT Bearer** auth (`access_token` 1h + `refresh_token` 7d) + `require_admin` / `require_auth` dependencies (`B3`, `B4`).
+  - Login rate limiting returning `429 Too Many Requests` (`Q4`).
+  - Global exception handlers producing unified `{ "error": { "code", "message", "details" } }` JSON (`B1`, `B5`) with zero stack traces on `500`.
+  - Shared pagination/filter/sort helper returning `{ "data": [...], "meta": { "page", "limit", "total", "total_pages" } }` (`B6`).
+  - Structured request/error logging middleware redacting `Authorization`, tokens, and passwords (`B9`).
+  - Strict CORS allowlist, `GET /api/health` (`status`, `version: APP_VERSION`, `database`, `rf_gateway`) (`B8`), and OpenAPI 3 at `/api/docs` (`B7`).
+- [ ] **API Routers (`/api/v1/*`):**
+  - `auth`: `POST /login`, `POST /refresh`, `GET /me`.
+  - `dashboard`: `GET /summary` (KPIs, timelines, type/barangay distributions, RF gateway health).
+  - `incident-reports`: Full CRUD (`POST` returns `201 + Location`, `DELETE` is `admin`-only returning `204`), PostGIS `ST_Contains` auto-barangay, `POST /{id}/dispatch` (assign responder + `dispatched` + optional APRS Quick Message WAV), `GET /{id}/nearest-responders` (PostGIS `ST_Distance`), `GET/POST /{id}/notes`.
+  - `responders`: Admin CRUD (`POST`/`PATCH`/`DELETE`), read-only for `dispatcher`, `GET /{id}/locations`, `GET /tracking`.
+  - `messages`: `GET` paginated/filtered, `GET /{id}`, `POST` (modulates AFSK WAV via `rf-gateway`, gracefully queues if `rf-gateway` is offline per `T3`), `POST /{id}/resend`.
+  - `advisory-templates`: Full CRUD (`DELETE` is `admin`-only).
+  - `rf`: `GET /status`, `POST /audio-ingest` (forwards PCM/WAV to `rf-gateway`, auto-creates `is_registered=false` responder for unknown call signs, resolves barangay, persists Beacon/Message/Incident, broadcasts SSE event), `GET /events` (SSE).
+  - `admin` & reference: `users` (Admin full CRUD), `barangays` (Read auth / Admin CRUD), `incident-types` (Read-only `GET`), `settings` (Read auth / Admin `PATCH`).
+- [ ] Export complete OpenAPI 3 spec to `docs/03-api/openapi.yaml` (`B7`).
+
+**Exit Gate:** Every endpoint works in `/api/docs`, follows Section 6 status codes & JSON envelopes, enforces `admin` vs `dispatcher` (`403`), and gracefully handles `rf-gateway` downtime.
+
+---
+
+## Phase 4 — Brand-New Responsive Frontend (`F1–F6`)
+**Goal:** Build a crisp, accessible, mobile-first (`360 px` + desktop) React + Vite + Tailwind + Leaflet Command Center SPA with always-on acoustic RF support.
+
+- [ ] **App Shell & Global Services:**
+  - Clean Light Operational Command UI (crisp white/slate cards, dark navy collapsible sidebar, high-contrast emergency badges mirroring `../mobile/`'s clean visual style).
+  - JWT Auth provider (login, silent refresh, logout, role-based route/menu guards for `admin` vs `dispatcher`).
+  - **Always-On Acoustic Mic Bridge** in the global Top Header (`getUserMedia` at `48 kHz` with EC/NS/AGC disabled → streams/chunks to `POST /api/v1/rf/audio-ingest`, live green `RF Listening` indicator + audio meter, auto-mutes during outgoing TX speaker playback + `500 ms` tail, red `RF Gateway Offline` T3 fallback banner) + SSE live refresh listener.
+- [ ] **11 Responsive Screens:**
+  1. `/login` — Login form with client validation & clear `401`/`429` error messages.
+  2. `/` — Operations Dashboard (KPIs, frequency & barangay charts, recent incidents).
+  3. `/messaging` — Broadcast feed, `175`-char composer, Advisory Template picker, HQ/Pin GPS selector, TX audio player, Resend/Retransmit.
+  4. `/map` — Leaflet OpenStreetMap + 24 San Fernando barangay polygons (Incident Markers, Live Responder Tracking & Beacon Trails, Barangay Polygon Heatmap).
+  5. `/incidents` — Server-paginated/filtered/sorted table + **CSV, XLSX, and PDF** export + Admin Delete.
+  6. `/incidents/:id` — Unverified-RF badge (`T6`), mini-map, PostGIS Nearest Active Responders, Simple Dispatch (with APRS Quick Message checkbox), status controls, Operational Notes timeline.
+  7. `/incidents/new` & `/incidents/:id/edit` — Validated form + Leaflet pin picker + auto barangay preview.
+  8. `/responders` & `/responders/:id` — Directory with amber **`Unregistered Call Sign`** badges + beacon trail history; Admin-only `+ Onboard Responder`, **Onboarding Card** modal, Approve/Edit/Delete.
+  9. `/templates` — Advisory Templates CRUD (`≤ 175`-char counter, Admin-only Delete).
+  10. `/rf-gateway` — Live `rf-gateway` status & fallback panel (`T3`), mic diagnostics, and WAV file test uploader.
+  11. `/admin/users`, `/admin/barangays`, `/settings` — Admin-only Users CRUD, Barangays GeoJSON CRUD, HQ/Station settings; Dispatcher sees profile info only.
+
+**Exit Gate:** Zero console errors, all 11 screens usable at `360 px` width and desktop, role-gated menus/buttons verified for both `admin` and `dispatcher`, and live acoustic audio TX/RX + SSE updates working end-to-end.
+
+---
+
+## Phase 5 — Automated Tests, Linting, Docker Compose & CI/CD Files (`Q1–Q5`, `DP1–DP2`, `DP6`, `D4`)
+**Goal:** Lock in quality gates, single-command containerization, reverse proxy, CI/CD workflow, and backup scripts.
+
+- [ ] **Backend Quality (`Q1`, `Q3`):**
+  - Configure `ruff` linter (zero warnings).
+  - Write comprehensive `pytest` + `httpx` test suite covering every endpoint's success path + failure paths (`401`, `403`, `404`, `409`, `422`, `429`), PostGIS `ST_Contains`/`ST_Distance`, and `rf-gateway` offline fallback; verify **`≥ 60%` backend line coverage** (`pytest --cov=app`).
+- [ ] **Frontend Quality (`Q2`, `Q3`):**
+  - Configure `eslint` (zero errors).
+  - Write Vitest + React Testing Library tests covering **Login** and **main Incident / RBAC workflow**.
+  - Verify `npm run build` succeeds cleanly.
+- [ ] **Containerization & Reverse Proxy (`DP1`, `DP2`, `DP6`):**
+  - `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage Vite → Nginx with SPA fallback).
+  - `deploy/Caddyfile` (routes `/api/*` → `api:8000`, `/` → `web:80`, OWASP security headers).
+  - Root `compose.yaml` (`db` with `db-data` volume & healthcheck, `rf-gateway`, `api`, `web`, `proxy` exposing only `:8080`, `tunnel`).
+- [ ] **CI/CD, Backup Scripts & Docs (`DP4`, `D4`, `D5`):**
+  - `.github/workflows/ci-cd.yml` (`backend` lint + pytest+cov against PostGIS service, `frontend` lint + vitest + build, `deploy` on `[self-hosted, linux, deploy]` runner with Alembic migrate + `/api/health` `$GITHUB_SHA` check).
+  - `scripts/backup_db.sh` and `scripts/restore_db.sh` (`D4`).
+  - `README.md` with every ITSD 85 Section 10.3 required heading (Live URL, API docs, demo accounts, run/test commands, FOSS license credits).
+
+**Exit Gate:** `docker compose up -d --build` brings the entire 6-container stack online cleanly; all linters and tests pass with `≥ 60%` backend coverage.
+
+---
+
+## Phase 6 — Your DevOps Deployment, Acoustic Demo Test & `v1.0` Release (`DP3–DP5`)
+**Goal:** Bring the system live on your Ubuntu VM + Cloudflare Tunnel, verify CI/CD & acoustic phone demo, and tag `v1.0` by **December 1**.
+
+- [ ] **GitHub Setup (`DP5`):** Create `itsd85-final-<section>-<teamname>`, push project via feature branch/PR, enable `main` branch ruleset (PR required, `backend` and `frontend` checks required, force pushes blocked), and add instructor as collaborator if private.
+- [ ] **Ubuntu VM & Cloudflare Tunnel (`DP3`, `DP4`, `Q5`):**
+  - Install Docker Compose + GitHub Actions self-hosted runner (`[self-hosted, linux, deploy]`) on your Windows laptop's Ubuntu VM.
+  - Create `/home/deploy/secrets/finalproject.env` (`chmod 600`) with real DB password, JWT secret, `APP_ALLOWED_ORIGINS`, and named Cloudflare `TUNNEL_TOKEN` pointing to `http://proxy:80`.
+  - Disable Windows sleep while plugged in during evaluation week.
+- [ ] **Verify Auto-Deploy (`DP4`):** Merge a PR into `main` → confirm green CI/CD run and `GET https://<your-domain>/api/health` returns the new commit SHA + `database: connected` + `rf_gateway: connected`.
+- [ ] **Test Backup & Restore (`D4`):** Run `scripts/backup_db.sh` and test `scripts/restore_db.sh` once; record date, filename, and row counts verified.
+- [ ] **Live Defense Rehearsal:**
+  - Put Android phone (`../mobile/`) in **Airplane Mode**, test acoustic `[IR]`, `[BCN]`, and `[QM]` RX/TX against `https://<your-domain>`.
+  - Run `docker compose stop rf-gateway` to verify the red **T3 graceful fallback banner** and safe message queueing, then `docker compose start rf-gateway`.
+  - Verify `admin` vs `dispatcher` login, `403` check, and `/api/docs`.
+- [ ] **Freeze Release:** Tag `v1.0`, publish GitHub Release with live URL & demo accounts, and submit on Google Classroom.
