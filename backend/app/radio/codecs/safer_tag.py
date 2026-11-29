@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 from ..protocol import (
     BeaconPayload,
     IncidentReportPayload,
@@ -7,6 +9,14 @@ from ..protocol import (
     QuickMessagePayload,
     SaferPayload,
 )
+
+MAX_BODY_LENGTH = 175
+MAX_SENDER_LENGTH = 24
+MAX_REPORT_ID_LENGTH = 12
+
+# Header delimiters and line breaks would corrupt `[TAG|SENDER|...]` parsing on RX.
+_FORBIDDEN_HEADER_CHARS = set("|[]\r\n")
+_REPORT_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 
 def decode_tag(tagged_text: str) -> SaferPayload | None:
@@ -68,3 +78,57 @@ def decode_tag(tagged_text: str) -> SaferPayload | None:
         )
 
     return None
+
+
+def generate_report_id() -> str:
+    """Generate a compact 10-char report ID like `RPT-4A9K2M`."""
+    # Use cryptographically random uppercase alphanumeric chars to avoid collisions across devices.
+    suffix = "".join(secrets.choice(_REPORT_ID_ALPHABET) for _ in range(6))
+    return f"RPT-{suffix}"
+
+
+def validate_ascii_line(value: str, field_name: str) -> None:
+    """Ensure a string contains only single-line printable ASCII (`0x20..0x7E`)."""
+    # 0x20 (' ') through 0x7E ('~') rejects control chars, newlines, and non-ASCII/emoji bytes.
+    if any(not (0x20 <= ord(ch) <= 0x7E) for ch in value):
+        raise ValueError(f"{field_name} must be single-line printable ASCII (0x20..0x7E).")
+
+
+def _validate_header_token(value: str, max_len: int, field_name: str) -> None:
+    # Reject empty/whitespace-only or oversized header fields (sender / report_id).
+    if not value.strip() or len(value) > max_len:
+        raise ValueError(f"{field_name} must be 1..{max_len} characters.")
+    validate_ascii_line(value, field_name)
+    # Block bracket/pipe delimiters so `[TAG|SENDER|...]` never splits unexpectedly on decode.
+    if any(ch in _FORBIDDEN_HEADER_CHARS for ch in value):
+        raise ValueError(f"{field_name} cannot contain |, [, ], CR, or LF.")
+
+
+def encode_tag(payload: SaferPayload) -> str:
+    """Encode an MVP `SaferPayload` (`BCN`, `QM`, or `IR`) into `<SAFER247_TAG><BODY>`."""
+    # Every SAFER 247 payload requires a validated sender call sign.
+    _validate_header_token(payload.sender, MAX_SENDER_LENGTH, "Sender")
+
+    if isinstance(payload, BeaconPayload):
+        # Beacons carry no text body — GPS coordinates live in the APRS Layer 3 prefix.
+        return f"[BCN|{payload.sender}]"
+
+    if isinstance(payload, QuickMessagePayload):
+        # Enforce the 175-char single-line ASCII body limit before framing.
+        if len(payload.message) > MAX_BODY_LENGTH:
+            raise ValueError(f"Message exceeds {MAX_BODY_LENGTH} characters.")
+        validate_ascii_line(payload.message, "Message")
+        return f"[QM|{payload.sender}]{payload.message}"
+
+    if isinstance(payload, IncidentReportPayload):
+        # Incident reports add the fixed 3-char type code (FRE/FLD/VEH/MED/LND) and report ID.
+        _validate_header_token(payload.report_id, MAX_REPORT_ID_LENGTH, "Report ID")
+        if len(payload.description) > MAX_BODY_LENGTH:
+            raise ValueError(f"Description exceeds {MAX_BODY_LENGTH} characters.")
+        validate_ascii_line(payload.description, "Description")
+        return (
+            f"[IR|{payload.sender}|{payload.incident_type.value}|"
+            f"{payload.report_id}]{payload.description}"
+        )
+
+    raise TypeError(f"Unsupported payload: {type(payload)!r}")

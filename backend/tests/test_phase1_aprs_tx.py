@@ -1,0 +1,154 @@
+"""Phase 1 (Increment 1.1) unit tests: bidirectional APRS codecs and AprsTx."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from app.radio import (
+    AprsRx,
+    AprsTx,
+    BeaconPayload,
+    GeoPoint,
+    IncidentReportPayload,
+    IncidentType,
+    QuickMessagePayload,
+    Safer247Packet,
+    TextMessagePacket,
+    generate_report_id,
+)
+from app.radio.codecs.position import format_decimal_to_dm
+from app.radio.codecs.safer_tag import MAX_BODY_LENGTH
+
+HQ_POINT = GeoPoint(latitude=7.9186, longitude=125.3286)
+FIXED_TS = datetime(2026, 11, 29, 6, 42, 15, tzinfo=UTC)
+
+
+def test_roundtrip_quick_message_with_gps() -> None:
+    tx = AprsTx(source="S247", destination="APRS", symbol="/-")
+    rx = AprsRx()
+
+    payload = QuickMessagePayload(sender="Command Center", message="Ambulance en route to Halapitan")
+    encoded = tx.encode_packet(payload, location=HQ_POINT, timestamp=FIXED_TS)
+
+    assert encoded.info_field == (
+        "/064215h0755.12N/12519.72E-[QM|Command Center]Ambulance en route to Halapitan"
+    )
+    assert encoded.tnc2 == f"S247>APRS:{encoded.info_field}"
+
+    # Verify AX.25 destination SSID byte has Command/Response bit set (0xE0) matching Ax25Frame.kt
+    assert encoded.ax25_bytes[6] == 0xE0
+
+    decoded = rx.decode_ax25(encoded.ax25_bytes)
+    assert isinstance(decoded, Safer247Packet)
+    assert isinstance(decoded.payload, QuickMessagePayload)
+    assert decoded.payload == payload
+    assert decoded.symbol == "/-"
+    assert decoded.timestamp == "064215h"
+    assert decoded.location is not None
+    assert abs(decoded.location.latitude - HQ_POINT.latitude) < 0.001
+    assert abs(decoded.location.longitude - HQ_POINT.longitude) < 0.001
+
+
+def test_roundtrip_quick_message_nogps_fallback() -> None:
+    tx = AprsTx()
+    rx = AprsRx()
+
+    payload = QuickMessagePayload(sender="S247", message="Evacuate Zone B immediately")
+    encoded = tx.encode_packet(payload, location=None)
+
+    assert encoded.info_field == ":ALL      :[QM|S247]Evacuate Zone B immediately"
+    decoded = rx.decode_ax25(encoded.ax25_bytes)
+    assert isinstance(decoded, Safer247Packet)
+    assert decoded.payload == payload
+    assert decoded.location is None
+
+
+def test_roundtrip_beacon_and_reject_beacon_without_gps() -> None:
+    tx = AprsTx(symbol="/>")
+    rx = AprsRx()
+
+    payload = BeaconPayload(sender="UNIT-1")
+    encoded = tx.encode_packet(payload, location=HQ_POINT, timestamp=FIXED_TS)
+    assert encoded.info_field == "/064215h0755.12N/12519.72E>[BCN|UNIT-1]"
+
+    decoded = rx.decode_ax25(encoded.ax25_bytes)
+    assert isinstance(decoded, Safer247Packet)
+    assert decoded.payload == payload
+
+    with pytest.raises(ValueError, match="GPS GeoPoint"):
+        tx.encode_packet(payload, location=None)
+
+
+@pytest.mark.parametrize("inc_type", list(IncidentType))
+def test_roundtrip_incident_reports_all_five_types(inc_type: IncidentType) -> None:
+    tx = AprsTx(digipeaters=("WIDE1-1",))
+    rx = AprsRx()
+
+    report_id = generate_report_id()
+    assert report_id.startswith("RPT-")
+    assert len(report_id) == 10
+
+    payload = IncidentReportPayload(
+        sender="Responder Alpha",
+        incident_type=inc_type,
+        report_id=report_id,
+        description=f"Test {inc_type.display_name} alert",
+    )
+    encoded = tx.encode_packet(payload, location=HQ_POINT, timestamp=FIXED_TS)
+    assert ",WIDE1-1:" in encoded.tnc2
+
+    decoded = rx.decode_ax25(encoded.ax25_bytes)
+    assert isinstance(decoded, Safer247Packet)
+    assert decoded.digipeaters == ("WIDE1-1",)
+    assert decoded.payload == payload
+
+
+def test_encode_plain_message_roundtrip() -> None:
+    tx = AprsTx()
+    rx = AprsRx()
+
+    encoded = tx.encode_plain_message("Radio check 1-2-3")
+    decoded = rx.decode_ax25(encoded.ax25_bytes)
+    assert isinstance(decoded, TextMessagePacket)
+    assert decoded.addressee == "ALL"
+    assert decoded.message_text == "Radio check 1-2-3"
+
+
+def test_coordinate_minute_carryover_and_bounds() -> None:
+    # 7.99999 deg -> 7 deg 59.9994' -> rounds cleanly to 08 deg 00.00' N (not 0760.00N!)
+    assert format_decimal_to_dm(7.99999, is_lat=True) == "0800.00N"
+    assert format_decimal_to_dm(-125.5, is_lat=False) == "12530.00W"
+
+    with pytest.raises(ValueError, match="out of bounds"):
+        format_decimal_to_dm(91.0, is_lat=True)
+    with pytest.raises(ValueError, match="out of bounds"):
+        format_decimal_to_dm(-181.0, is_lat=False)
+
+
+def test_validation_rules_max_length_and_ascii() -> None:
+    tx = AprsTx()
+
+    # Exact 175-char body succeeds
+    max_msg = QuickMessagePayload(sender="Responder Alpha 12345678", message="A" * MAX_BODY_LENGTH)
+    encoded = tx.encode_packet(max_msg, location=HQ_POINT, timestamp=FIXED_TS)
+    assert len(encoded.info_field) <= 256
+
+    # 176-char body rejected
+    with pytest.raises(ValueError, match="175"):
+        tx.encode_packet(
+            QuickMessagePayload(sender="S247", message="A" * (MAX_BODY_LENGTH + 1)),
+            location=HQ_POINT,
+        )
+
+    # Newlines or forbidden header characters rejected
+    with pytest.raises(ValueError, match="printable ASCII"):
+        tx.encode_packet(QuickMessagePayload(sender="S247", message="Line 1\nLine 2"))
+
+    with pytest.raises(ValueError, match="cannot contain"):
+        tx.encode_packet(QuickMessagePayload(sender="BAD|NAME", message="Hi"))
+
+    # Sender > 24 chars rejected
+    with pytest.raises(ValueError, match="1..24"):
+        tx.encode_packet(QuickMessagePayload(sender="X" * 25, message="Hi"))

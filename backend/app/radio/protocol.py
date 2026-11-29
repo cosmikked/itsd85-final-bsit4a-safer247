@@ -125,3 +125,16 @@ class OtherPacket:
 
 
 AprsPacket = Safer247Packet | PositionPacket | TextMessagePacket | OtherPacket
+
+
+# ==========================================================
+# Encoded APRS packet transmitted by SAFER 247
+# ==========================================================
+
+@dataclass(frozen=True)
+class EncodedTxPacket:
+    """Encoded outgoing APRS packet ready for AFSK modulation or KISS TX."""
+
+    info_field: str
+    tnc2: str
+    ax25_bytes: bytes

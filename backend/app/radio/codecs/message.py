@@ -43,3 +43,14 @@ def parse_addressed_message(info_field: str) -> ParsedAddressedMessage | None:
         return None
 
     return ParsedAddressedMessage(addressee=addressee, text=rest[colon_idx + 1 :])
+
+
+FALLBACK_ADDRESSEE = "ALL"
+
+
+def format_addressed_message(addressee: str, text: str) -> str:
+    """Format an APRS addressed message (`:ADDRESSEE:text`, 9-char space-padded)."""
+    # APRS spec requires the addressee field between colons to be exactly 9 chars
+    # (right-padded with spaces), e.g. `:ALL      :[QM|S247]Hello`.
+    padded = f"{addressee.strip().upper():<9}"[:9]
+    return f":{padded}:{text}"

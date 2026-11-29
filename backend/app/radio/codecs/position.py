@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 # Regex pattern for uncompressed APRS position report
 _UNCOMPRESSED_POS_RE = re.compile(
@@ -70,3 +72,38 @@ def parse_position(info_field: str) -> ParsedPosition | None:
         comment=comment,
         timestamp=timestamp,
     )
+
+
+def format_decimal_to_dm(value: float, is_lat: bool) -> str:
+    """Convert decimal degrees to uncompressed APRS `DDMM.mmN` or `DDDMM.mmE`."""
+    limit = 90.0 if is_lat else 180.0
+    if not math.isfinite(value) or not (-limit <= value <= limit):
+        raise ValueError(f"Coordinate out of bounds: {value}")
+
+    hemi = ("N" if value >= 0 else "S") if is_lat else ("E" if value >= 0 else "W")
+    # Convert to integer hundredths of a minute (1 deg = 60 min = 6,000 hundredths)
+    # so values like 7.99999 deg carry cleanly to 0800.00N instead of invalid 0760.00N.
+    total_hundredths = round(abs(value) * 60 * 100)
+    degrees, rem_hundredths = divmod(total_hundredths, 6000)
+    minutes, hundredths = divmod(rem_hundredths, 100)
+    # APRS requires 2-digit degrees for latitude (DD) and 3-digit for longitude (DDD).
+    width = 2 if is_lat else 3
+    return f"{degrees:0{width}d}{minutes:02d}.{hundredths:02d}{hemi}"
+
+
+def format_position(
+    latitude: float,
+    longitude: float,
+    symbol: str = "/-",
+    comment: str = "",
+    timestamp: datetime | None = None,
+) -> str:
+    """Format an uncompressed timestamped APRS position report (`/HHMMSSh...`)."""
+    # APRS `h` timestamps are always UTC in HHMMSS order (e.g., `/064215h`).
+    ts_dt = (timestamp or datetime.now(UTC)).astimezone(UTC)
+    ts = ts_dt.strftime("%H%M%S") + "h"
+    lat = format_decimal_to_dm(latitude, is_lat=True)
+    lon = format_decimal_to_dm(longitude, is_lat=False)
+    # APRS symbol is 2 chars: table (`/` = primary) + icon (`-` = HQ, `>` = responder).
+    sym = symbol if len(symbol) == 2 else "/-"
+    return f"/{ts}{lat}{sym[0]}{lon}{sym[1]}{comment}"
