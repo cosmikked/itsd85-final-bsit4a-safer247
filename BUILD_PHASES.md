@@ -21,7 +21,7 @@
 ## Phase 1 — `rf-gateway` Container (Linux Direwolf + Bell 202 AFSK HTTP Bridge)
 **Goal:** Deliver the standalone, zero-cost enabling-technology container (`T1`, `T2`, `T3`) that runs purely on software PCM/WAV streams inside Linux Docker (zero Windows/VM sound-card dependencies).
 
-- [ ] Build `backend/app/radio/aprs_tx.py` (AX.25 UI frame + APRS `[QM]`/`[IR]`/`[BCN]` encoder matching `../mobile/aprs-core` 1-to-1).
+- [x] Build `backend/app/radio/aprs_tx.py` (AX.25 UI frame + APRS `[QM]`/`[IR]`/`[BCN]` encoder matching `../mobile/aprs-core` 1-to-1).
 - [ ] Build `rf-gateway/Dockerfile` (Debian slim + `direwolf` + Python 3.12 + `pyham_kiss` + `pyham_ax25` + FastAPI/Uvicorn).
 - [ ] Implement `rf-gateway/server.py` (internal port `:8100`, never published outside Docker):
   - `GET /health` — reports Direwolf process + KISS TCP `:8001` status.
