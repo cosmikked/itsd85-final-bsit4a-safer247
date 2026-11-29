@@ -9,10 +9,10 @@
 ## Phase 0 — Project Scaffolding & Asset Import
 **Goal:** Establish a clean, ITSD 85-compliant repo root inside `itsd85/` without touching `../radio-web/` or `../web/`.
 
-- [ ] Create directory layout (`backend/`, `rf-gateway/`, `frontend/`, `deploy/`, `docs/03-api/`, `scripts/`, `.github/workflows/`).
-- [ ] Copy official 24-barangay GeoJSON (`san-fernando-barangays.geojson`) into `backend/data/san-fernando-barangays.geojson`.
-- [ ] Copy verified Python APRS RX codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`) into `backend/app/radio/` (and strip SSTV/Windows-only paths).
-- [ ] Create root `.gitignore` (excluding `.env`, `.venv/`, `node_modules/`, `dist/`, `__pycache__/`, `.runtime/`) and `.env.example` with dummy values for every required variable (`Q5`).
+- [x] Create directory layout (`backend/`, `rf-gateway/`, `frontend/`, `deploy/`, `docs/03-api/`, `scripts/`, `.github/workflows/`).
+- [x] Copy official 24-barangay GeoJSON (`san-fernando-barangays.geojson`) into `backend/data/san-fernando-barangays.geojson`.
+- [x] Copy verified Python APRS RX codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`) into `backend/app/radio/` (and strip SSTV/Windows-only paths).
+- [x] Create root `.gitignore` (excluding `.env`, `.venv/`, `node_modules/`, `dist/`, `__pycache__/`, `.runtime/`) and `.env.example` with dummy values for every required variable (`Q5`).
 
 **Exit Gate:** Clean folder structure exists; `san-fernando-barangays.geojson` and `radio/` codecs are in place; zero secrets committed.
 
