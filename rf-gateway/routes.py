@@ -2,16 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from afsk import (                                                                       
+from afsk import (
     DEFAULT_TXDELAY_MS,
     DEFAULT_TXTAIL_MS,
     SAMPLE_RATE_HZ,
     encode_ax25_to_wav,
-    wav_to_pcm16,                                                                        
+    wav_to_pcm16,
 )
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from gateway import DirewolfGateway
-from pydantic import BaseModel, Field 
+from pydantic import BaseModel, Field
 
 router = APIRouter()
 

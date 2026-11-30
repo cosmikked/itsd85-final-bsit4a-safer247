@@ -5,6 +5,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-RF_GATEWAY_DIR = Path(__file__).resolve().parents[1]
+RF_GATEWAY_DIR = Path(__file__).resolve().parents[2]
 if str(RF_GATEWAY_DIR) not in sys.path:
     sys.path.insert(0, str(RF_GATEWAY_DIR))
