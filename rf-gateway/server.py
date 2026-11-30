@@ -11,19 +11,11 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
 
-from afsk import (
-    DEFAULT_TXDELAY_MS,
-    DEFAULT_TXTAIL_MS,
-    SAMPLE_RATE_HZ,
-    encode_ax25_to_wav,
-    wav_to_pcm16,
-)
 from direwolf import DirewolfConfig
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI
 from gateway import DirewolfGateway
-from pydantic import BaseModel, Field
+from routes import router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -47,9 +39,4 @@ async def lifespan(app: FastAPI):
         logger.info("RF Gateway stopped cleanly.") 
 
 app = FastAPI(title="SAFER 247 RF Gateway", lifespan=lifespan)
-
-@app.get("/health")
-def get_health(request: Request) -> dict[str, Any]:
-    """Report live Direwolf process and KISS TCP :8001 connection status."""
-    gateway: DirewolfGateway = request.app.state.gateway
-    return gateway.health() 
+app.include_router(router)
