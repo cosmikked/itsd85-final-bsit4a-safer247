@@ -3,14 +3,16 @@ from __future__ import annotations
 import secrets
 
 from ..protocol import (
+    MAX_INCIDENT_TYPE_LENGTH,
     BeaconPayload,
     IncidentReportPayload,
-    IncidentType,
     QuickMessagePayload,
     SaferPayload,
+    normalize_incident_type_name,
 )
 
-MAX_BODY_LENGTH = 175
+MAX_BODY_LENGTH = 175  # Quick Message `[QM]` body budget
+MAX_INCIDENT_DESCRIPTION_LENGTH = 155  # `[IR]` body budget (fits 24-char type inside 256 B AX.25)
 MAX_SENDER_LENGTH = 24
 MAX_REPORT_ID_LENGTH = 12
 
@@ -61,7 +63,9 @@ def decode_tag(tagged_text: str) -> SaferPayload | None:
         if len(parts) not in (4, 5):
             return None
 
-        inc_type = IncidentType.from_code(parts[2])
+        # Accept any valid 1..24 char printable ASCII type name (plus legacy FRE/FLD/VEH/MED/LND
+        # aliases) so dynamic or field "Other" incident types are never dropped over RF.
+        inc_type = normalize_incident_type_name(parts[2])
         report_id = parts[3].strip()
 
         if inc_type is None or not report_id:
@@ -121,14 +125,20 @@ def encode_tag(payload: SaferPayload) -> str:
         return f"[QM|{payload.sender}]{payload.message}"
 
     if isinstance(payload, IncidentReportPayload):
-        # Incident reports add the fixed 3-char type code (FRE/FLD/VEH/MED/LND) and report ID.
+        # Incident reports carry a 1..24 char human-readable type name (baseline or custom)
+        # plus a compact report ID and <= 155 char description to stay within 256-byte AX.25.
+        inc_type = normalize_incident_type_name(str(payload.incident_type))
+        if inc_type is None:
+            raise ValueError(
+                f"Incident type must be 1..{MAX_INCIDENT_TYPE_LENGTH} printable ASCII characters "
+                "without |, [, ], CR, or LF."
+            )
         _validate_header_token(payload.report_id, MAX_REPORT_ID_LENGTH, "Report ID")
-        if len(payload.description) > MAX_BODY_LENGTH:
-            raise ValueError(f"Description exceeds {MAX_BODY_LENGTH} characters.")
+        if len(payload.description) > MAX_INCIDENT_DESCRIPTION_LENGTH:
+            raise ValueError(
+                f"Incident description exceeds {MAX_INCIDENT_DESCRIPTION_LENGTH} characters."
+            )
         validate_ascii_line(payload.description, "Description")
-        return (
-            f"[IR|{payload.sender}|{payload.incident_type.value}|"
-            f"{payload.report_id}]{payload.description}"
-        )
+        return f"[IR|{payload.sender}|{inc_type}|{payload.report_id}]{payload.description}"
 
     raise TypeError(f"Unsupported payload: {type(payload)!r}")

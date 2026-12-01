@@ -37,7 +37,7 @@ def _point_in_ring(lon: float, lat: float, ring: list[list[float]]) -> bool:
 
 def test_decode_bcn_gps() -> None:
     rx = AprsRx()
-    pkt = rx.classify_frame("UNIT1", "APRS", (), "/064215h0755.12N/12519.72E>[BCN|UNIT1]")
+    pkt = rx.classify_frame("S247", "APRS", (), "/064215h0755.12N/12519.72E>[BCN|UNIT1]")
     assert isinstance(pkt, Safer247Packet)
     assert isinstance(pkt.payload, BeaconPayload)
     assert pkt.payload.sender == "UNIT1"
@@ -48,8 +48,22 @@ def test_decode_bcn_gps() -> None:
 
 def test_reject_bcn_without_gps() -> None:
     rx = AprsRx()
-    pkt = rx.classify_frame("UNIT1", "APRS", (), ":ALL      :[BCN|UNIT1]")
+    pkt = rx.classify_frame("S247", "APRS", (), ":ALL      :[BCN|UNIT1]")
     assert isinstance(pkt, TextMessagePacket)
+
+
+def test_ignore_non_s247_source_frames() -> None:
+    rx = AprsRx()
+    assert (
+        rx.classify_frame("DU8ABC", "APRS", (), "/064215h0755.12N/12519.72E>[BCN|UNIT1]") is None
+    )
+    assert rx.classify_frame("UNIT1", "APRS", (), ":ALL      :[QM|UNIT1]Not S247") is None
+
+    # S247 with any SSID (0..15) is accepted
+    pkt = rx.classify_frame("S247-1", "APRS", (), ":ALL      :[QM|FIRE-01]Copy HQ")
+    assert isinstance(pkt, Safer247Packet)
+    assert isinstance(pkt.payload, QuickMessagePayload)
+    assert pkt.payload.sender == "FIRE-01"
 
 
 def test_decode_qm_gps_and_all_fallback() -> None:
@@ -72,8 +86,9 @@ def test_decode_qm_gps_and_all_fallback() -> None:
 def test_decode_ir_gps_nogps_and_defensive_img_token() -> None:
     rx = AprsRx()
 
+    # Legacy 3-char codes (`FRE`, `MED`) still decode to canonical baseline names for compatibility
     gps_ir = rx.classify_frame(
-        "UNIT2", "APRS", (), "/064500h0755.12N/12519.72E>[IR|UNIT2|FRE|RPT01]Brush fire"
+        "S247", "APRS", (), "/064500h0755.12N/12519.72E>[IR|UNIT2|FRE|RPT01]Brush fire"
     )
     assert isinstance(gps_ir, Safer247Packet)
     assert isinstance(gps_ir.payload, IncidentReportPayload)
@@ -82,7 +97,7 @@ def test_decode_ir_gps_nogps_and_defensive_img_token() -> None:
     assert gps_ir.payload.description == "Brush fire"
 
     nogps_ir_with_img = rx.classify_frame(
-        "UNIT2",
+        "S247",
         "APRS",
         (),
         ":ALL      :[IR|UNIT2|MED|RPT02|IMG]Two injured near bridge",
@@ -99,7 +114,7 @@ def test_sstv_tags_are_stripped() -> None:
     assert decode_tag("[IMGEND|UNIT1|RPT01]") is None
 
     rx = AprsRx()
-    pkt = rx.classify_frame("UNIT1", "APRS", (), ":ALL      :[IMG|UNIT1]photo")
+    pkt = rx.classify_frame("S247", "APRS", (), ":ALL      :[IMG|UNIT1]photo")
     assert isinstance(pkt, TextMessagePacket)
 
 

@@ -8,6 +8,7 @@ from .codecs.safer_tag import decode_tag
 from .codecs.tnc2 import format_tnc2
 from .protocol import (
     APRS_PID,
+    SAFER247_NETWORK_SOURCE,
     AprsPacket,
     BeaconPayload,
     GeoPoint,
@@ -21,8 +22,14 @@ from .protocol import (
 class AprsRx:
     """SAFER 247 RX orchestrator: raw AX.25 bytes -> typed AprsPacket."""
 
-    def __init__(self, accepted_destinations: set[str] | None = None) -> None:
+    def __init__(
+        self,
+        accepted_destinations: set[str] | None = None,
+        accepted_sources: set[str] | None = None,
+    ) -> None:
         self.accepted_destinations = accepted_destinations or {"APRS"}
+        # Fixed SAFER 247 AX.25 network source filter: ignores unrelated amateur radio APRS frames.
+        self.accepted_sources = accepted_sources or {SAFER247_NETWORK_SOURCE}
 
     def decode_ax25(self, raw_ax25: bytes | bytearray) -> AprsPacket | None:
         """Unpack a raw AX.25 UI frame and classify its APRS payload."""
@@ -50,6 +57,10 @@ class AprsRx:
     ) -> AprsPacket | None:
         """Route decoded AX.25 header + info through L3/L4 codecs into an AprsPacket."""
         if not info:
+            return None
+
+        source_base = source.upper().strip().split("-")[0]
+        if source_base not in self.accepted_sources:
             return None
 
         dest_base = destination.upper().strip().split("-")[0]
