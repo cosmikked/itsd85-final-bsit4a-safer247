@@ -9,7 +9,9 @@ from app.api import (
     advisory_templates_router,
     auth_router,
     barangays_router,
+    dashboard_router,
     health_router,
+    incident_reports_router,
     incident_types_router,
     responders_router,
     settings_router,
@@ -49,10 +51,12 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(dashboard_router)
     application.include_router(users_router)
     application.include_router(barangays_router)
     application.include_router(incident_types_router)
     application.include_router(responders_router)
+    application.include_router(incident_reports_router)
     application.include_router(advisory_templates_router)
     application.include_router(settings_router)
 
