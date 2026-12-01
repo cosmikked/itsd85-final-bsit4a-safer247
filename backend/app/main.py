@@ -5,7 +5,14 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health_router
+from app.api import (
+    auth_router,
+    barangays_router,
+    health_router,
+    incident_types_router,
+    settings_router,
+    users_router,
+)
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import RequestLoggingMiddleware
@@ -39,6 +46,11 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(application)
     application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(users_router)
+    application.include_router(barangays_router)
+    application.include_router(incident_types_router)
+    application.include_router(settings_router)
 
     return application
 
