@@ -12,6 +12,7 @@ from afsk import (
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from gateway import DirewolfGateway
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
 
@@ -106,7 +107,7 @@ async def decode_audio(
         if resolved_mode == "wav":
             if not is_wav:
                 raise HTTPException(status_code=400, detail="mode=wav requires a valid WAV file.")
-            frames = gateway.decode_wav_atest(raw_bytes)
+            frames = await run_in_threadpool(gateway.decode_wav_atest, raw_bytes)
 
         else:
             pcm_bytes = raw_bytes
@@ -119,7 +120,10 @@ async def decode_audio(
                         detail=f"Expected {SAMPLE_RATE_HZ} Hz WAV, got {sample_rate} Hz."
                     )
                 effective_flush = flush_silence_ms or 250 
-            frames = gateway.decode_pcm_stream(pcm_bytes, flush_silence_ms=effective_flush)
+            frames = await run_in_threadpool(
+                gateway.decode_pcm_stream,
+                pcm_bytes,
+                flush_silence_ms=effective_flush)
     except ValueError as exc: 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:

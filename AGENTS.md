@@ -1,16 +1,16 @@
 # AGENTS.md — AI Agent Development Guidelines for SAFER 247 (ITSD 85 Edition)
 
-This file governs all AI coding agents working inside `itsd85/`. Read this file, [PRD.md](./PRD.md), and [BUILD_PHASES.md](./BUILD_PHASES.md) before making any changes.
+This file governs all AI coding agents working inside `itsd85/`. Read this file, [PRD.md](./PRD.md), and [notes/BUILD_PHASES.md](./notes/BUILD_PHASES.md) before making any changes.
 
 ---
 
 ## 1. Sources of Truth & Repository Boundaries
 
-- **Primary Specs:** Always follow [PRD.md](./PRD.md) (locked scope, roles, schema, API contract, UI screens) and [BUILD_PHASES.md](./BUILD_PHASES.md) (ordered build sequence & exit gates).
+- **Primary Specs:** Always follow [PRD.md](./PRD.md) (locked scope, roles, schema, API contract, UI screens) and [notes/BUILD_PHASES.md](./notes/BUILD_PHASES.md) (ordered build sequence & exit gates).
 - **Strict Code Provenance:**
   - **NEVER** read from, copy, or reuse code/UI from `../web/`.
   - Reuse **only** the verified Python APRS codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`).
-  - **NEVER** break wire-protocol compatibility with `../mobile/` (`[BCN]`, `[QM]`, `[IR]`, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char body).
+  - **NEVER** break wire-protocol compatibility with `../mobile/` (locked 3-tag wire format `[BCN]`, `[QM]`, `[IR]`, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char body, 3-char uppercase alphanumeric `<TYPE>` code `^[A-Z0-9]{3}$`).
 
 ---
 
@@ -18,7 +18,7 @@ This file governs all AI coding agents working inside `itsd85/`. Read this file,
 
 The developer must understand every component of the system (including for live defense Q&A). Agents **must** follow this rhythm:
 
-1. **Build one small, logical increment at a time** within the active phase in [BUILD_PHASES.md](./BUILD_PHASES.md). Never silently dump an entire multi-layer phase in one giant unreviewed batch.
+1. **Build one small, logical increment at a time** within the active phase in [notes/BUILD_PHASES.md](./notes/BUILD_PHASES.md). Never silently dump an entire multi-layer phase in one giant unreviewed batch.
 2. **After every increment, provide a clear, plain-English explanation covering:**
    - **What was built:** Files created or modified and what each one does.
    - **How it fits the current Build Phase:** Which checklist item/milestone in `BUILD_PHASES.md` it completes and what comes next.
@@ -41,8 +41,8 @@ Do **not** invent or re-introduce features excluded from [PRD.md](./PRD.md):
 - **NO** `viewer` role and **NO** public (no-login) map.
 - **NO** `rf_telemetry_logs` table or T4 traceability logging.
 - **NO** overdue/stale responder beacon alert engine.
-- **NO** Admin CRUD on the 5 fixed RF Incident Types (`FRE`, `FLD`, `VEH`, `MED`, `LND`)—keep `incident_types` strictly read-only so offline mobile clients and Web stay 100% in sync.
-- **NO** wire-protocol edits to `../mobile/`.
+- **Protect the 5 baseline `is_system = true` RF Incident Types (`FRE`, `FLD`, `VEH`, `MED`, `LND`) from deletion/deactivation.** Admin may Create/Edit/Soft-Deactivate custom 3-char uppercase immutable codes (`^[A-Z0-9]{3}$`) distributed offline via the Shared Catalog Sync QR (`S247:1`), with no-drop RF decoding—**NO** hard-delete of `incident_types` and **NO** `code` mutation.
+- **NO** new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and **NO** mobile HTTP/online sync or Roster Sync QR in `v1.0` (mobile onboarding & catalog sync stay 100% offline via Personal Onboarding QR + Shared Catalog Sync QR).
 
 ---
 
@@ -66,7 +66,7 @@ Do **not** invent or re-introduce features excluded from [PRD.md](./PRD.md):
 - Backend & UI must degrade gracefully with a clear offline banner and safe `queued` message persistence when `rf-gateway` is stopped (`T3`).
 
 ### Frontend (`frontend/`)
-- React + Vite + Tailwind CSS + Leaflet (OpenStreetMap) + Recharts + SheetJS (`xlsx`) + jsPDF.
+- React + Vite + Tailwind CSS + Leaflet (OpenStreetMap) + Recharts + `qrcode.react` + SheetJS (`xlsx`) + jsPDF.
 - **Clean Light Operational Command UI** (crisp white/slate surfaces, dark navy collapsible sidebar, high-contrast emergency badges echoing `../mobile/`'s clean visual language).
 - Responsive down to **`360 px`** phone width (`F4`), accessible `<label>`s, keyboard navigation, and WCAG AA contrast (`F6`).
 - Role-gated menus/actions (`F5`) strictly matching `admin` vs `dispatcher`.
@@ -86,4 +86,4 @@ Do **not** invent or re-introduce features excluded from [PRD.md](./PRD.md):
 - **Verification & Honesty (`Q1–Q3`, §13):**
   - Provide the exact relevant verification commands (`ruff`, `pytest`, `eslint`, `vitest`, `npm run build`, etc.) for the developer to run after each code increment, wait for their actual command outputs, and never fabricate test results or coverage percentages.
   - Credit any newly introduced open-source library with its license for `README.md` and documentation.
-  - Update checkboxes in [BUILD_PHASES.md](./BUILD_PHASES.md) only after the developer confirms the increment's verification output passed.
+  - Update checkboxes in [notes/BUILD_PHASES.md](./notes/BUILD_PHASES.md) only after the developer confirms the increment's verification output passed.
