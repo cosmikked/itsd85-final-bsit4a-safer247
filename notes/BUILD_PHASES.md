@@ -28,9 +28,9 @@
   - `POST /decode-audio` — accepts 48 kHz mono `PCM16` / WAV audio, feeds Direwolf UDP `:7355` (or headless `atest` fallback), captures decoded AX.25 frames over KISS, and returns parsed JSON packets.
   - `POST /encode-afsk` — modulates an outgoing AX.25/APRS frame into a 48 kHz mono `PCM16` Bell 202 AFSK WAV (600 ms TXDELAY lead-in + closing flags).
 - [x] Verify round-trip audio decoding against `../mobile/aprs-core/build/test-wavs/` (`bcn_gps.wav`, `ir_gps.wav`, `qm_gps.wav`, `qm_nogps.wav`).
-- [ ] **Dynamic 3-Char Type Codec Update (Pre-Phase 2):** Relax `backend/app/radio/protocol.py` & `safer_tag.py` so `[IR]` accepts any valid 3-char uppercase alphanumeric `<TYPE>` code (`^[A-Z0-9]{3}$`) without dropping unknown codes, and add unit tests.
+- [x] **Dynamic Incident Type & `S247` Source Filter Codec Update (Pre-Phase 2):** Update `backend/app/radio/protocol.py`, `safer_tag.py`, and `aprs_rx.py` so `[IR]` carries 1–24 char human-readable `<TYPE_NAME>` (`≤ 155`-char `[IR]` description, legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases) and `AprsRx` drops non-`S247` AX.25 frames, with unit tests.
 
-**Exit Gate:** `rf-gateway` container builds cleanly on Linux, decodes all 4 Android test WAVs accurately, encodes playable Bell 202 AFSK WAVs, and accepts custom 3-char `[IR]` type codes cleanly.
+**Exit Gate:** `rf-gateway` container builds cleanly on Linux, decodes all 4 Android test WAVs accurately, encodes playable Bell 202 AFSK WAVs, enforces the `S247` source filter, and handles human-readable + legacy `[IR]` incident types cleanly.
 
 ---
 
@@ -38,12 +38,12 @@
 **Goal:** Stand up all 11 normalized PostgreSQL 17 + PostGIS tables via Alembic migrations and seed realistic San Fernando, Bukidnon data.
 
 - [ ] Configure SQLAlchemy 2.0 + GeoAlchemy2 + Alembic (`backend/app/db/models.py`, `session.py`, `alembic/`):
-  - Tables: `users` (`admin` | `dispatcher`), `barangays` (`MULTIPOLYGON` + `POINT`), `incident_types` (3-char immutable `code`, `is_system` protecting the 5 baseline defaults, `is_active`), `responders` (UPPERCASE normalized immutable `call_sign`, `is_registered`, `is_active`), `responder_locations`, `messages`, `message_transmission_attempts`, `advisory_templates`, `incident_reports` (`raw_incident_type_code`, `responder_id`, `assigned_responder_id`, 4 statuses, `UNIQUE(responder_id, report_code)` + partial `UNIQUE(report_code) WHERE responder_id IS NULL`), `incident_notes`, `system_settings` (`catalog_version`, `beacon_interval_sec`, HQ coords, station call sign, TX delay).
+  - Tables: `users` (`admin` | `dispatcher`), `barangays` (`MULTIPOLYGON` + `POINT`), `incident_types` (1–24 char immutable `name`, `is_system` protecting the 5 baseline defaults, `is_active`), `responders` (UPPERCASE normalized immutable `call_sign`, `is_registered`, `is_active`), `responder_locations`, `messages`, `message_transmission_attempts`, `advisory_templates`, `incident_reports` (`raw_incident_type_name`, `responder_id`, `assigned_responder_id`, 5 statuses `open`/`verified`/`dispatched`/`resolved`/`dismissed` + `dismissed_at`, `UNIQUE(responder_id, report_code)` + partial `UNIQUE(report_code) WHERE responder_id IS NULL`), `incident_notes`, `system_settings` (`catalog_version`, `beacon_interval_sec`, HQ coords, TX delay; AX.25 source fixed to `S247`).
 - [ ] Generate clean initial Alembic migration (`0001_initial_schema.py`) with PKs, FKs, unique/check constraints, partial unique index, and GiST spatial indexes.
 - [ ] Build idempotent `backend/app/db/seed.py`:
   - Loads all **24 official San Fernando barangays** from `backend/data/san-fernando-barangays.geojson` (`ST_Multi(ST_GeomFromGeoJSON(...))` + `ST_Centroid(...)`).
-  - Seeds the **5 baseline RF incident types (`is_system = true`)** (`FRE`, `FLD`, `VEH`, `MED`, `LND`).
-  - Seeds **2 demo accounts** (`admin`, `dispatcher` with Argon2 hashes), **5 registered responders** (UPPERCASE call signs) with beacon tracks, **4 advisory templates**, **15 sample incidents**, sample messages, and default HQ/radio settings (`7.9186, 125.3286`, station `S247`, `tx_delay_ms = 600`, `beacon_interval_sec = 300`, `catalog_version = 1`).
+  - Seeds the **5 baseline RF incident types (`is_system = true`)** (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`).
+  - Seeds **2 demo accounts** (`admin`, `dispatcher` with Argon2 hashes), **5 registered responders** (UPPERCASE call signs) with beacon tracks, **4 advisory templates**, **15 sample incidents**, sample messages, and default HQ/radio settings (`7.9186, 125.3286`, `tx_delay_ms = 600`, `beacon_interval_sec = 300`, `catalog_version = 1`).
 
 **Exit Gate:** `alembic upgrade head && python -m app.db.seed` succeeds cleanly on a fresh PostGIS container; `ST_Contains` resolves `(7.9186, 125.3286)` to **Halapitan**.
 
@@ -66,8 +66,8 @@
   - `responders`: Admin CRUD (`POST`/`PATCH`/`DELETE`; normalizes `call_sign` UPPERCASE trimmed & keeps it immutable on `PATCH`), `GET /{id}/onboarding-qr` (`admin`, `S247:1` `t: "onboard"`), read-only for `dispatcher`, `GET /{id}/locations`, `GET /tracking`.
   - `messages`: `GET` paginated/filtered, `GET /{id}`, `POST` (modulates AFSK WAV via `rf-gateway`, gracefully queues if `rf-gateway` is offline per `T3`), `POST /{id}/resend`.
   - `advisory-templates`: Full CRUD (`DELETE` is `admin`-only).
-  - `rf`: `GET /status`, `POST /audio-ingest` (forwards PCM/WAV to `rf-gateway`, normalizes call sign UPPERCASE, auto-creates `is_registered=false` responder for unknown call signs, flags `is_active=false` responders without dropping, preserves unknown 3-char incident type codes via `raw_incident_type_code`, deduplicates `[IR]` by `(responder_id, report_code)` and `[QM]`/`[BCN]` echoes within ~15 s, auto-appends Operational Notes on `ACK <RPT_CODE>` quick messages, resolves barangay, persists, broadcasts SSE event), `GET /events` (SSE).
-  - `admin` & reference: `users` (Admin full CRUD), `barangays` (Read auth / Admin CRUD), `incident-types` (Read auth; Admin `POST`/`PATCH` custom 3-char immutable codes, `is_system` protected, bumps `catalog_version`, no hard `DELETE`), `settings` (Read auth / Admin `PATCH` bumping `catalog_version` on radio changes; `GET /settings/catalog-qr` for Shared Catalog Sync QR `S247:1` `t: "catalog"`).
+  - `rf`: `GET /status`, `POST /audio-ingest` (forwards PCM/WAV to `rf-gateway`, enforces fixed `S247` AX.25 source filter, normalizes call sign UPPERCASE, auto-creates `is_registered=false` responder for unknown call signs, flags `is_active=false` responders without dropping, preserves unlisted incident type names via `raw_incident_type_name` without polluting `incident_types`, deduplicates `[IR]` by `(responder_id, report_code)` and `[QM]`/`[BCN]` echoes within ~15 s, auto-appends Operational Notes on `ACK <RPT_CODE>` quick messages, resolves barangay, persists, broadcasts SSE event), `GET /events` (SSE).
+  - `admin` & reference: `users` (Admin full CRUD), `barangays` (Read auth / Admin CRUD), `incident-types` (Read auth; Admin `POST`/`PATCH` custom 1–24 char immutable names, `is_system` protected, `DELETE` allowed only on unused custom types [`409` used / `422` `is_system`], writes bump `catalog_version`), `settings` (Read auth / Admin `PATCH` bumping `catalog_version` on radio timing changes; AX.25 source fixed to `S247`; `GET /settings/catalog-qr` for Shared Catalog Sync QR `S247:1` `t: "catalog"`).
 - [ ] Export complete OpenAPI 3 spec to `docs/03-api/openapi.yaml` (`B7`).
 
 **Exit Gate:** Every endpoint works in `/api/docs`, follows Section 6 status codes & JSON envelopes, enforces `admin` vs `dispatcher` (`403`), and gracefully handles `rf-gateway` downtime.
@@ -87,12 +87,12 @@
   3. `/messaging` — Broadcast feed, `175`-char composer, Advisory Template picker, HQ/Pin GPS selector, TX audio player, Resend/Retransmit.
   4. `/map` — Leaflet OpenStreetMap + 24 San Fernando barangay polygons (Incident Markers, Live Responder Tracking & Beacon Trails, Barangay Polygon Heatmap).
   5. `/incidents` — Server-paginated/filtered/sorted table + **CSV, XLSX, and PDF** export + Admin Delete.
-  6. `/incidents/:id` — Unverified-RF badge (`T6`), Unregistered/Inactive Responder warning badges, mini-map, PostGIS Nearest Active Responders (`is_active = true`), Simple Dispatch (with APRS Quick Message checkbox), status controls, Operational Notes timeline (including RF `ACK` auto-notes).
+  6. `/incidents/:id` — Unverified-RF badge (`T6`), Unregistered/Inactive Responder & `Unlisted Type` warning badges (reclassify / Admin promote-type), mini-map, PostGIS Nearest Active Responders (`is_active = true`), Simple Dispatch (with APRS Quick Message checkbox), status controls (including **Dismiss** for false alarms), Operational Notes timeline (including RF `ACK` auto-notes).
   7. `/incidents/new` & `/incidents/:id/edit` — Validated form (active Incident Types) + Leaflet pin picker + auto barangay preview.
   8. `/responders` & `/responders/:id` — Directory with **`Unregistered Call Sign`** & **`Inactive Responder`** warning badges + beacon trail history; Admin-only `+ Onboard Responder`, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete.
   9. `/templates` — Advisory Templates CRUD (`≤ 175`-char counter, Admin-only Delete).
   10. `/rf-gateway` — Live `rf-gateway` status & fallback panel (`T3`), mic diagnostics, and WAV file test uploader.
-  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, Barangays GeoJSON CRUD, Dynamic Incident Types (`is_system` protected + custom 3-char types) with printable **Shared Catalog Sync QR** modal, and HQ/Station settings; Dispatcher sees profile info + read-only **Shared Catalog Sync QR** in `/settings`.
+  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, Barangays GeoJSON CRUD, Dynamic Incident Types (`is_system` protected + custom 1–24 char names, delete-unused / soft-deactivate) with printable **Shared Catalog Sync QR** modal, and HQ/Radio settings (fixed `S247` network ID); Dispatcher sees profile info + read-only **Shared Catalog Sync QR** in `/settings`.
 
 **Exit Gate:** Zero console errors, all 11 screens usable at `360 px` width and desktop, role-gated menus/buttons verified for both `admin` and `dispatcher`, and live acoustic audio TX/RX + SSE updates working end-to-end.
 

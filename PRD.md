@@ -30,10 +30,10 @@ The system reconciles **offline RF field communication** with **modern web deplo
   - Nearest active responder ranking (`ST_Distance`) on incident details.
   - Interactive Leaflet OpenStreetMap visualization (Incident Markers, Live Responder Tracking & Breadcrumb Trails, Barangay Polygon Heatmap).
 - **2 Web Roles (`admin`, `dispatcher`) + 1 Mobile Role (`responder`)** with strict server-enforced RBAC (`B4`) and role-based UI (`F5`).
-- **Full Incident Lifecycle & Simple Dispatch** (`open → verified → dispatched → resolved`), operational notes, CSV/XLSX/PDF exports.
+- **Full Incident Lifecycle & Simple Dispatch** (`open → verified → dispatched → resolved` | `dismissed`), operational notes, CSV/XLSX/PDF exports.
 - **Field Responder Onboarding & Registry** (Admin-managed onboarding with printable **100% Offline Self-Contained Personal Onboarding QR** (`S247:1`), UPPERCASE normalized immutable call signs, automatic flagging of **Unregistered** and **Inactive** RF call signs, and call-sign-keyed peer auto-discovery on mobile).
-- **Two-Way APRS Broadcast Messaging & Advisory Templates** (`≤ 175` char AX.25 budget, HQ or Map Pin GPS, Resend/Retransmit, plus convention-based closed-loop `DISPATCH <CALL_SIGN>:` mobile alert & 1-tap `ACK <RPT_CODE>` reply).
-- **Barangay, Incident Type & User Administration** (Admin-only CRUD). **Incident Types** protect the **5 baseline RF defaults** (`FRE`, `FLD`, `VEH`, `MED`, `LND`, `is_system = true`) from deletion/deactivation while allowing `admin` to Create/Edit/Soft-Deactivate custom **3-char uppercase immutable codes** (`^[A-Z0-9]{3}$`, e.g., `EQK`, `TYP`, `HAZ`) distributed offline via a **Shared Catalog Sync QR** (`S247:1`), with no-drop RF decoding across Web and Mobile.
+- **Two-Way APRS Broadcast Messaging & Advisory Templates** (`≤ 175` char `[QM]` / `≤ 155` char `[IR]` AX.25 budget, fixed `S247` AX.25 network source filter, HQ or Map Pin GPS, Resend/Retransmit, plus convention-based closed-loop `DISPATCH <CALL_SIGN>:` mobile alert & 1-tap `ACK <RPT_CODE>` reply).
+- **Barangay, Incident Type & User Administration** (Admin-only CRUD). **Incident Types** use human-readable **1–24 char immutable names** directly on the RF wire (protecting the **5 baseline `is_system = true` defaults**: `Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`), allowing `admin` to Create/Edit/Soft-Deactivate custom types (and hard-delete only unused custom types), distributed offline via a **Shared Catalog Sync QR** (`S247:1`), with mobile **`Other (Custom)`** support and no-drop RF decoding (including legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases).
 - **RF Gateway Graceful Fallback (`T3`):** Clear offline banner and safe message queueing if `rf-gateway` is unavailable.
 - **Full ITSD 85 DevOps & Quality Baseline:** REST `/api/v1/*`, OpenAPI 3 (`/api/docs` + `docs/03-api/openapi.yaml`), `GET /api/health`, Argon2 + JWT Bearer auth, login rate limiting, automated backend (`≥ 60%` coverage) & frontend tests, linting, Caddy reverse proxy, Cloudflare Tunnel, GitHub Actions CI/CD, and DB backup/restore procedure.
 
@@ -43,9 +43,9 @@ The system reconciles **offline RF field communication** with **modern web deplo
 - **No AI / ML / LLM models** (enabling technologies are strictly **APRS RF Signal Processing** and **PostGIS GIS**).
 - **No `viewer` role and no public (no-login) map.**
 - **No overdue/stale responder beacon alerting engine.**
-- **No new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and no breaking changes to the 3-tag wire protocol (`[BCN]`, `[QM]`, `[IR]`, `≤ 175`-char body)** — `[IR]` `<TYPE>` remains 3-char uppercase alphanumeric (`≤ 252 / 256` bytes), with both Web and Mobile decoders relaxed to accept any valid 3-char code instead of rejecting unknown enums.
+- **No new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and no breaking changes to the 3-tag wire structure (`[BCN]`, `[QM]`, `[IR]`)** — `[IR]` carries a 1–24 char human-readable `<TYPE_NAME>` (`≤ 155`-char `[IR]` description, `≤ 253 / 256` bytes worst-case; `[QM]` stays `≤ 175` chars) with built-in RX aliases for legacy 3-char codes (`FRE`, `FLD`, `VEH`, `MED`, `LND`).
 - **No mobile HTTP/online sync and no Roster Sync QR in `v1.0`** (mobile provisioning stays 100% offline via Personal Onboarding QR + Shared Catalog Sync QR; peer teammates are auto-discovered over RF by `call_sign`).
-- **No hard-delete or `code` mutation on `incident_types`** (soft-deactivate custom types only; the 5 `is_system = true` defaults stay protected).
+- **No `name` mutation on `incident_types`, no deletion/deactivation of the 5 `is_system = true` defaults, and no hard-delete of referenced custom types** (`DELETE` allowed only when `is_system = false` and zero `incident_reports` reference it; otherwise soft-deactivate via `is_active = false`).
 - **No code or UI reused from `../web/`.**
 
 ### 2.3 Locked Technology Stack (100% Free & Open-Source)
@@ -94,9 +94,9 @@ The system reconciles **offline RF field communication** with **modern web deplo
 | RF Gateway Status & Acoustic Audio Ingest/TX | ✅ | ✅ | `401` |
 | User & Role Management (`/api/v1/users/*`) | ❌ | ✅ Full CRUD | `403 Forbidden` |
 | Barangay Reference Data (`GET` list/detail) | ✅ Read-only | ✅ Full CRUD | `403` on write/delete |
-| Incident Type Reference Data (`GET`, `POST`, `PATCH` — 5 protected `is_system` defaults + custom 3-char types; no hard `DELETE`) | ✅ Read-only | ✅ Create / Edit / Soft-Deactivate | `403` on write / `405` on `DELETE` |
+| Incident Type Reference Data (`GET`, `POST`, `PATCH`, `DELETE` unused custom only — 5 protected `is_system` defaults; immutable `name`) | ✅ Read-only | ✅ Create / Edit / Soft-Deactivate / Delete Unused | `403` non-admin / `409` used / `422` `is_system` |
 | Shared Catalog Sync QR (`GET /api/v1/settings/catalog-qr`) | ✅ Read | ✅ Read | `401` |
-| HQ Coordinates & Station Settings (`PATCH /api/v1/settings`) | ❌ Read-only | ✅ Read/Write | `403 Forbidden` |
+| HQ Coordinates & Radio Timing Settings (`PATCH /api/v1/settings`; AX.25 source fixed to `S247`) | ❌ Read-only | ✅ Read/Write | `403 Forbidden` |
 
 ---
 
@@ -115,21 +115,21 @@ The system reconciles **offline RF field communication** with **modern web deplo
 - **Acceptance Criteria:**
   - Global top header displays a live status indicator (`RF Listening` with audio level bar, `Enable Mic` prompt if browser permission is pending, or red `RF Gateway Offline` fallback banner when `rf-gateway` is unreachable).
   - Browser captures raw `48 kHz` mono PCM (with echo cancellation, noise suppression, and auto-gain control **disabled**) and posts audio strictly to `POST /api/v1/rf/audio-ingest` (zero DSP in browser; `T2`).
-  - FastAPI forwards PCM to the internal `rf-gateway` Docker container (Linux Direwolf), parses AX.25/APRS using `radio/` codecs (normalizing sender call sign to UPPERCASE trimmed and accepting any valid 3-char uppercase alphanumeric incident type code `^[A-Z0-9]{3}$`), resolves Barangay via PostGIS `ST_Contains`, and persists the resulting Beacon / Quick Message / Incident Report.
+  - FastAPI forwards PCM to the internal `rf-gateway` Docker container (Linux Direwolf), parses AX.25/APRS using `radio/` codecs (enforcing the fixed `S247` AX.25 source network filter so unrelated ham APRS packets are ignored before DB persistence, normalizing sender call sign to UPPERCASE trimmed, and accepting any valid 1–24 char printable ASCII `<TYPE_NAME>` plus legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases), resolves Barangay via PostGIS `ST_Contains`, and persists the resulting Beacon / Quick Message / Incident Report.
   - **Idempotent Retransmit & Echo Deduplication:** Retransmitted `[IR]` packets matching an existing `(responder_id, report_code)` never crash or duplicate the incident (they link/update cleanly as a re-received copy). Identical `(sender, tag, body)` `[QM]` and `[BCN]` packets arriving within a **~15-second echo window** are suppressed as repeater/chunk-boundary echoes, while deliberate retransmits after 15 s are recorded normally.
-  - **Never-Drop Safety:** Incoming RF packets carrying an unknown 3-char incident type code are persisted with `incident_type_id = NULL` + `raw_incident_type_code` preserved; incoming packets from a deactivated responder (`is_active = false`) are still persisted and flagged with an **`Inactive Responder`** warning badge.
+  - **Never-Drop Safety (Within `S247` Network):** Incoming `S247` `[IR]` packets carrying an unlisted incident type name (e.g., mobile `"Other"` custom hazard like `"Sinkhole"` or a prank like `"Hotdog"`) are never auto-added to `incident_types`; they are persisted with `incident_type_id = NULL` + `raw_incident_type_name` preserved and flagged **`Unlisted Type: <name>`**. Incoming packets from a deactivated responder (`is_active = false`) are still persisted and flagged **`Inactive Responder`**.
   - Real-time updates appear on Messaging, Map, and Dashboard automatically (SSE or short polling).
   - During outgoing TX speaker playback, mic capture auto-mutes for playback duration + `500 ms` settle tail to prevent acoustic self-decoding.
 
 ### US-03: Incident Lifecycle & Simple Dispatch (`B2`, `F2`, `T1`, `T6`)
-- *As a `dispatcher`, I want to verify incoming RF incident reports, see PostGIS-ranked nearest active responders, assign a responder, optionally broadcast an APRS dispatch Quick Message, add operational notes, and mark incidents resolved.*
+- *As a `dispatcher`, I want to verify incoming RF incident reports, see PostGIS-ranked nearest active responders, assign a responder, optionally broadcast an APRS dispatch Quick Message, add operational notes, dismiss false alarms, and mark incidents resolved.*
 - **Acceptance Criteria:**
-  - Incoming APRS `[IR|...]` creates an `IncidentReport` with `status = "open"`, `responder_id` (reporter), `assigned_responder_id = null`, `raw_incident_type_code`, matched `incident_type_id` (nullable if unknown code), and auto-resolved `barangay_id` via PostGIS `ST_Contains`.
-  - Incident Detail displays an explicit unverified-RF disclaimer badge (`T6`), an **`Unregistered Call Sign`** or **`Inactive Responder`** warning badge when applicable, mini-map, and PostGIS `ST_Distance` Nearest Active Responders list (strictly filtering `is_active = true` responders with latest `[BCN]` GPS location).
-  - Dispatcher transitions status across `open → verified → dispatched → resolved` via `PATCH /api/v1/incident-reports/{id}`.
+  - Incoming APRS `[IR|...]` creates an `IncidentReport` with `status = "open"`, `responder_id` (reporter), `assigned_responder_id = null`, `raw_incident_type_name`, matched `incident_type_id` (nullable if unlisted type), and auto-resolved `barangay_id` via PostGIS `ST_Contains`.
+  - Incident Detail displays an explicit unverified-RF disclaimer badge (`T6`), **`Unregistered Call Sign`**, **`Inactive Responder`**, or **`Unlisted Type: <name>`** warning badges when applicable, mini-map, and PostGIS `ST_Distance` Nearest Active Responders list (strictly filtering `is_active = true` responders with latest `[BCN]` GPS location).
+  - Dispatcher transitions status across **`open → verified → dispatched → resolved`** or marks false alarms/pranks **`dismissed`** via `PATCH /api/v1/incident-reports/{id}` (keeping `dismissed` separate from real `resolved` emergency KPIs; Admins can permanently delete spam reports via `DELETE`).
   - Dispatching sets `assigned_responder_id` and `status = "dispatched"`. An optional checkbox (checked by default) pre-fills a `≤ 175`-char standard APRS Quick Message (`DISPATCH <CALL_SIGN>: <Type> at <Barangay> (<RPT_ID>)`), generates Bell 202 AFSK WAV via `rf-gateway`, and plays it acoustically for the Android app to receive as a normal Quick Message.
   - **Closed-Loop Mobile Dispatch Alert & ACK Convention (Zero Wire Changes):** On mobile, incoming `[QM]` text starting with `DISPATCH <MY_CALL_SIGN>:` triggers a high-priority Dispatch Alert with a 1-tap **"Acknowledge (En Route)"** button sending a normal `[QM|<MY_CALL_SIGN>]ACK <RPT_CODE> En route`. On Web, incoming `ACK <RPT_CODE>` messages appear in Messaging and auto-append a timestamped Operational Note on the matching incident report.
-  - Dispatchers can log manual incident reports (`POST /api/v1/incident-reports`) using a validated form + map pin picker, edit details, add timestamped notes (`POST /api/v1/incident-reports/{id}/notes`), and export filtered reports as **CSV, XLSX, or PDF**.
+  - Dispatchers can log manual incident reports (`POST /api/v1/incident-reports`) using a validated form + map pin picker, reclassify `Unlisted Type` reports via Edit, add timestamped notes (`POST /api/v1/incident-reports/{id}/notes`), and export filtered reports as **CSV, XLSX, or PDF**.
 
 ### US-04: Two-Way APRS Broadcast Messaging & Advisory Templates (`B2`, `T3`)
 - *As a `dispatcher`, I want to compose and send APRS Quick Messages (or pick reusable Advisory Templates) with HQ or Map Pin coordinates and resend failed/queued messages.*
@@ -149,12 +149,12 @@ The system reconciles **offline RF field communication** with **modern web deplo
   - Location Beacons (`[BCN]`) append points to `responder_locations` (auto-resolving current Barangay via `ST_Contains`) and render live markers + polyline trails on Map View and Responder Detail.
 
 ### US-06: Administrative Management & Dynamic Incident Types (`admin` Only) (`B2`, `B4`, `F5`)
-- *As an `admin`, I want full CRUD over Web Users & Roles and San Fernando Barangays, configurable HQ/radio settings, and controlled management of Dynamic Incident Types with a printable Shared Catalog Sync QR so all field phones stay synced offline.*
+- *As an `admin`, I want full CRUD over Web Users & Roles and San Fernando Barangays, configurable HQ/radio timing settings, and controlled management of Dynamic Incident Types with a printable Shared Catalog Sync QR so all field phones stay synced offline.*
 - **Acceptance Criteria:**
   - No public self-registration route exists; only `admin` can create/edit/deactivate/delete users via `/api/v1/users`.
   - Admin can manage Barangays (`/api/v1/barangays`, seeded from all 24 official PSGC San Fernando polygons in `san-fernando-barangays.geojson`).
-  - **Dynamic Incident Types (`/api/v1/incident-types`):** The 5 baseline types (`FRE`, `FLD`, `VEH`, `MED`, `LND`) are seeded with `is_system = true` (cannot be deleted or deactivated, matching fresh Android APK installs). Admin can **Create** custom 3-char uppercase alphanumeric codes (`^[A-Z0-9]{3}$`, e.g., `EQK`, `TYP`, `HAZ`) and **Edit / Soft-Deactivate (`is_active = false`)** types via `PATCH` (`code` is immutable once created; hard `DELETE` is disallowed with `405`).
-  - Every `incident_types` or radio-setting write auto-increments `system_settings.catalog_version`. Both `admin` and `dispatcher` can open/print the **Shared Catalog Sync QR** (`GET /api/v1/settings/catalog-qr`, `t: "catalog"`) so already-onboarded phones update their incident types and radio settings offline without touching their `call_sign` or message history.
+  - **Dynamic Incident Types (`/api/v1/incident-types`):** The 5 baseline types (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`) are seeded with `is_system = true` (cannot be deleted or deactivated, matching fresh Android APK installs). Admin can **Create** custom 1–24 char printable ASCII names (no `|`, `[`, `]`, e.g., `Earthquake`, `Typhoon`, `Hazmat`), **Edit / Soft-Deactivate (`is_active = false`)** via `PATCH` (`name` is immutable once created), and **Hard-Delete (`DELETE`) ONLY when `is_system = false` and zero incident reports reference it** (`409 Conflict` if referenced, `422` if `is_system = true`). Admins can also promote a legitimate `Unlisted Type` from a field report into an official Incident Type.
+  - **Mobile Sync & Unsynced Display:** Every `incident_types` or radio-setting write auto-increments `system_settings.catalog_version`. Both `admin` and `dispatcher` can open/print the **Shared Catalog Sync QR** (`GET /api/v1/settings/catalog-qr`, `t: "catalog"`). Mobile shows synced chips plus an **`Other (Custom)`** (1–24 char) input for surprise field hazards; unsynced phones display incoming unknown type names in a neutral gray badge without adding them to their New Report picker, upgrading the badge color automatically on the next QR sync.
 
 ---
 
@@ -166,11 +166,11 @@ Reused directly from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`,
 | --- | --- |
 | **Audio Format** | `48,000 Hz`, Mono (1 ch), Signed 16-bit Little-Endian (`PCM16`) |
 | **Modulation** | Bell 202 AFSK, 1200 baud (1200 Hz Mark / 2200 Hz Space), NRZI, HDLC + CRC-CCITT |
-| **AX.25 Envelope** | UI Frame (`Control = 0x03`, `PID = 0xF0`), Destination `APRS`, Default Source `S247`, Info `≤ 256` bytes |
+| **AX.25 Envelope** | UI Frame (`Control = 0x03`, `PID = 0xF0`), Destination `APRS`, **Fixed Network Source `S247` (any SSID `0–15`; `AprsRx` drops non-`S247` frames)**, Info `≤ 256` bytes |
 | **GPS Position Format** | `/<HHMMSS>h<DDMM.mm><N\|S>/<DDDMM.mm><E\|W>><SAFER247_TAG><BODY>` (symbol `>` responder, `-` HQ) |
 | **No-GPS Fallback** | `:ALL      :<SAFER247_TAG><BODY>` (rejected for `[BCN]`, accepted for `[QM]` & `[IR]`) |
-| **Max Body Length** | `≤ 175` printable ASCII chars (`0x20–0x7E`, single-line) |
-| **Supported Tags (MVP)** | 1. `[BCN\|<SENDER>]` — Location Beacon<br>2. `[QM\|<SENDER>]<TEXT>` — Quick Message (convention: `DISPATCH <CALL_SIGN>: ...` & `ACK <RPT_CODE> ...`)<br>3. `[IR\|<SENDER>\|<TYPE>\|<RPT_ID>]<DESC>` — Incident Report (`<TYPE>` is any valid 3-char uppercase alphanumeric code `^[A-Z0-9]{3}$`: 5 `is_system` defaults `FRE`, `FLD`, `VEH`, `MED`, `LND` + dynamic custom codes; decoders **never drop** unknown valid 3-char codes) |
+| **Max Body Length** | `[QM]`: `≤ 175` printable ASCII chars; `[IR]`: `≤ 155` printable ASCII chars (`27 + 4 + 24 + 1 + 24 + 1 + 12 + 5 + 155 = 253 ≤ 256` bytes worst-case) |
+| **Supported Tags (MVP)** | 1. `[BCN\|<SENDER>]` — Location Beacon<br>2. `[QM\|<SENDER>]<TEXT>` — Quick Message (convention: `DISPATCH <CALL_SIGN>: ...` & `ACK <RPT_CODE> ...`)<br>3. `[IR\|<SENDER>\|<TYPE_NAME>\|<RPT_ID>]<DESC>` — Incident Report (`<TYPE_NAME>` is 1–24 single-line printable ASCII chars excluding `\|`, `[`, `]`; RX also maps legacy 3-char aliases `FRE`/`FLD`/`VEH`/`MED`/`LND` → canonical baseline names and never drops valid `S247` reports) |
 
 ### 5.1 Offline QR Provisioning Contract (`S247:1`)
 
@@ -178,14 +178,14 @@ FastAPI generates canonical compact JSON payloads wrapped with the `S247:1:` ver
 
 1. **Personal Onboarding QR (`GET /api/v1/responders/{id}/onboarding-qr`, `admin`-only):**
    ```text
-   S247:1:{"t":"onboard","v":2,"r":{"cs":"FIRE-01","dn":"Juan Dela Cruz","tm":"Fire","bg":"Halapitan"},"rf":{"st":"S247","tx":600,"bi":300},"it":[{"c":"FRE","n":"Fire","col":"#DC2626","a":1},{"c":"FLD","n":"Flood","col":"#2563EB","a":1},{"c":"VEH","n":"Vehicular Accident","col":"#D97706","a":1},{"c":"MED","n":"Medical","col":"#E11D48","a":1},{"c":"LND","n":"Landslide","col":"#EA580C","a":1},{"c":"EQK","n":"Earthquake","col":"#7C3AED","a":1}]}
+   S247:1:{"t":"onboard","v":2,"r":{"cs":"FIRE-01","dn":"Juan Dela Cruz","tm":"Fire","bg":"Halapitan"},"rf":{"st":"S247","tx":600,"bi":300},"it":[{"n":"Fire","col":"#DC2626","a":1},{"n":"Flood","col":"#2563EB","a":1},{"n":"Vehicular Accident","col":"#D97706","a":1},{"n":"Medical","col":"#E11D48","a":1},{"n":"Landslide","col":"#EA580C","a":1},{"n":"Earthquake","col":"#7C3AED","a":1}]}
    ```
 2. **Shared Catalog Sync QR (`GET /api/v1/settings/catalog-qr`, authenticated read-only):**
    ```text
-   S247:1:{"t":"catalog","v":3,"rf":{"st":"S247","tx":600,"bi":300},"it":[{"c":"FRE","n":"Fire","col":"#DC2626","a":1},...]}
+   S247:1:{"t":"catalog","v":3,"rf":{"st":"S247","tx":600,"bi":300},"it":[{"n":"Fire","col":"#DC2626","a":1},...]}
    ```
 
-- **Field Keys:** `t` = QR type (`"onboard"` \| `"catalog"`), `v` = `catalog_version` integer, `r` = responder block (`cs` call sign, `dn` display name, `tm` team type, `bg` assigned barangay name or `null`), `rf` = radio defaults (`st` station call, `tx` TXDELAY ms, `bi` beacon interval sec), `it` = incident types array (`c` 3-char code, `n` display name, `col` hex color, `a` `1`/`0` active flag).
+- **Field Keys:** `t` = QR type (`"onboard"` \| `"catalog"`), `v` = `catalog_version` integer, `r` = responder block (`cs` call sign, `dn` display name, `tm` team type, `bg` assigned barangay name or `null`), `rf` = radio defaults (`st` fixed `"S247"` network ID, `tx` TXDELAY ms, `bi` beacon interval sec), `it` = incident types array (`n` 1–24 char display name, `col` hex color, `a` `1`/`0` active flag).
 - **Mobile Guardrails:** `t: "onboard"` seeds identity + radio settings + incident types and locks `call_sign`; `t: "catalog"` updates radio settings + incident types only (never wipes identity or messages). If scanned `v < local_v`, mobile prompts a downgrade warning before overwriting.
 
 ---
@@ -198,21 +198,21 @@ FastAPI generates canonical compact JSON payloads wrapped with the `S247:1:` ver
 
 1. **`users`** — `id (UUID PK)`, `username (TEXT UNIQUE)`, `full_name (TEXT)`, `password_hash (TEXT Argon2)`, `role (TEXT CHECK IN ('admin','dispatcher'))`, `is_active (BOOL)`, `created_at`, `updated_at`
 2. **`barangays`** — `id (BIGINT PK)`, `psgc_code (TEXT UNIQUE NULL)`, `name (TEXT UNIQUE)`, `area_km2 (FLOAT NULL)`, `boundary (Geometry MULTIPOLYGON 4326, GiST index)`, `centroid (Geography POINT 4326)`, `created_at`
-3. **`incident_types`** — `id (BIGINT PK)`, `code (TEXT UNIQUE, 3-char uppercase alphanumeric ^[A-Z0-9]{3}$, immutable once created)`, `name (TEXT UNIQUE)`, `description (TEXT NULL)`, `color_hex (TEXT)`, `is_system (BOOL DEFAULT false; true for the 5 baseline RF defaults)`, `is_active (BOOL DEFAULT true)`
+3. **`incident_types`** — `id (BIGINT PK)`, `name (TEXT UNIQUE, 1–24 printable ASCII chars excl. |[], immutable once created)`, `description (TEXT NULL)`, `color_hex (TEXT)`, `is_system (BOOL DEFAULT false; true for the 5 baseline RF defaults)`, `is_active (BOOL DEFAULT true)`
 4. **`responders`** — `id (UUID PK)`, `call_sign (TEXT UNIQUE, 1–24 chars, normalized UPPERCASE trimmed, immutable once created)`, `display_name (TEXT NULL)`, `team_type (TEXT, e.g. Fire/Rescue/Medical/General)`, `assigned_barangay_id (FK -> barangays SET NULL)`, `is_registered (BOOL DEFAULT true; false for auto-discovered RF call signs)`, `is_active (BOOL DEFAULT true; false flags incoming RF with Inactive Responder warning)`, `onboarded_by_user_id (FK -> users SET NULL)`, `last_seen_at (TIMESTAMPTZ NULL)`, `created_at`, `updated_at`
 5. **`responder_locations`** — `id (BIGINT PK)`, `responder_id (FK -> responders CASCADE)`, `barangay_id (FK -> barangays SET NULL)`, `received_message_id (FK -> messages SET NULL)`, `location (Geography POINT 4326, GiST index)`, `recorded_at (TIMESTAMPTZ)`, `received_at (TIMESTAMPTZ)`
 6. **`messages`** — `id (UUID PK)`, `direction (TEXT CHECK IN ('incoming','outgoing'))`, `sender_responder_id (FK -> responders NULL)`, `sender_user_id (FK -> users NULL)`, `body (TEXT)`, `raw_tnc2 (TEXT NULL)`, `decoded_payload (JSONB NULL)`, `location (Geography POINT 4326, GiST index)`, `transmission_status (TEXT CHECK IN ('received','queued','preparing','sending','audio_complete','failed','canceled'))`, `sent_at (TIMESTAMPTZ NULL)`, `received_at (TIMESTAMPTZ NULL)`, `created_at`
 7. **`message_transmission_attempts`** — `id (BIGINT PK)`, `message_id (FK -> messages CASCADE)`, `attempt_number (INT > 0)`, `status (TEXT)`, `result_details (TEXT NULL)`, `attempted_at (TIMESTAMPTZ)`, `UNIQUE(message_id, attempt_number)`
 8. **`advisory_templates`** — `id (UUID PK)`, `title (TEXT UNIQUE)`, `category (TEXT)`, `body (TEXT, ≤ 175 chars)`, `created_by_user_id (FK -> users SET NULL)`, `created_at`, `updated_at`
-9. **`incident_reports`** — `id (UUID PK)`, `report_code (TEXT NOT NULL)`, `source_message_id (FK -> messages SET NULL UNIQUE)`, `incident_type_id (FK -> incident_types SET NULL)`, `raw_incident_type_code (TEXT NULL, preserves incoming 3-char RF code even if unmatched)`, `responder_id (FK -> responders SET NULL, reporter)`, `assigned_responder_id (FK -> responders SET NULL, dispatched unit)`, `created_by_user_id (FK -> users SET NULL, for manual logs)`, `barangay_id (FK -> barangays SET NULL, auto-resolved via ST_Contains)`, `location (Geography POINT 4326, GiST index)`, `location_description (TEXT NULL)`, `details (TEXT)`, `status (TEXT CHECK IN ('open','verified','dispatched','resolved'))`, `source (TEXT CHECK IN ('rf_aprs','manual'))`, `reported_at (TIMESTAMPTZ)`, `verified_at (TIMESTAMPTZ NULL)`, `dispatched_at (TIMESTAMPTZ NULL)`, `resolved_at (TIMESTAMPTZ NULL)`, `created_at`, `updated_at`, with `UNIQUE(responder_id, report_code)` for idempotent RF deduplication + partial `UNIQUE(report_code) WHERE responder_id IS NULL` for manual reports
+9. **`incident_reports`** — `id (UUID PK)`, `report_code (TEXT NOT NULL)`, `source_message_id (FK -> messages SET NULL UNIQUE)`, `incident_type_id (FK -> incident_types SET NULL)`, `raw_incident_type_name (TEXT NULL, preserves incoming RF type name even if unlisted)`, `responder_id (FK -> responders SET NULL, reporter)`, `assigned_responder_id (FK -> responders SET NULL, dispatched unit)`, `created_by_user_id (FK -> users SET NULL, for manual logs)`, `barangay_id (FK -> barangays SET NULL, auto-resolved via ST_Contains)`, `location (Geography POINT 4326, GiST index)`, `location_description (TEXT NULL)`, `details (TEXT)`, `status (TEXT CHECK IN ('open','verified','dispatched','resolved','dismissed'))`, `source (TEXT CHECK IN ('rf_aprs','manual'))`, `reported_at (TIMESTAMPTZ)`, `verified_at (TIMESTAMPTZ NULL)`, `dispatched_at (TIMESTAMPTZ NULL)`, `resolved_at (TIMESTAMPTZ NULL)`, `dismissed_at (TIMESTAMPTZ NULL)`, `created_at`, `updated_at`, with `UNIQUE(responder_id, report_code)` for idempotent RF deduplication + partial `UNIQUE(report_code) WHERE responder_id IS NULL` for manual reports
 10. **`incident_notes`** — `id (UUID PK)`, `incident_report_id (FK -> incident_reports CASCADE)`, `user_id (FK -> users SET NULL)`, `note (TEXT)`, `created_at (TIMESTAMPTZ)`
-11. **`system_settings`** *(key-value singleton)* — `key (TEXT PK)`, `value (JSONB)` for configurable HQ coordinates (`7.9186, 125.3286`), station call sign (`S247`), default TX delay (`600` ms), default beacon interval (`300` s), and `catalog_version` (`1`, auto-incremented on any `incident_types` or radio-setting write).
+11. **`system_settings`** *(key-value singleton)* — `key (TEXT PK)`, `value (JSONB)` for configurable HQ coordinates (`7.9186, 125.3286`), default TX delay (`600` ms), default beacon interval (`300` s), and `catalog_version` (`1`, auto-incremented on any `incident_types` or radio-setting write). *(AX.25 protocol source is fixed to `"S247"`.)*
 
 ### Seed Data (`backend/app/db/seed.py`)
 - **24 Official Barangays:** Loaded directly from `backend/data/san-fernando-barangays.geojson` (`ST_Multi(ST_GeomFromGeoJSON(...))` + `ST_Centroid(...)`).
-- **5 Baseline Incident Types (`is_system = true`):** `FRE` (Fire), `FLD` (Flood), `VEH` (Vehicular Accident), `MED` (Medical), `LND` (Landslide).
+- **5 Baseline Incident Types (`is_system = true`):** `Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`.
 - **2 Demo Accounts (sample data only):** `admin` (`admin` role) and `dispatcher` (`dispatcher` role) with strong seeded passwords documented in `README.md`.
-- **Sample Operational Data:** 5 registered responders (UPPERCASE call signs) with realistic San Fernando beacon coordinates, 4 reusable advisory templates, 15 sample incident reports across barangays & statuses, sample messages, and initial `system_settings` (`catalog_version = 1`, `beacon_interval_sec = 300`).
+- **Sample Operational Data:** 5 registered responders (UPPERCASE call signs) with realistic San Fernando beacon coordinates, 4 reusable advisory templates, 15 sample incident reports across barangays & statuses, sample messages, and initial `system_settings` (`catalog_version = 1`, `tx_delay_ms = 600`, `beacon_interval_sec = 300`).
 
 ---
 
@@ -254,7 +254,7 @@ FastAPI generates canonical compact JSON payloads wrapped with the `S247:1:` ver
 | **Incidents** *(Full CRUD)* | `GET /api/v1/incident-reports` | Paginated, filtered (`status`, `type`, `barangay_id`, `source`, `date_from`, `date_to`, `q`), sorted | Auth |
 | | `GET /api/v1/incident-reports/{id}` | Full detail + reporter + assigned responder + barangay + notes | Auth |
 | | `POST /api/v1/incident-reports` | Create manual report (`201 + Location`); auto-resolves Barangay via PostGIS `ST_Contains` | Auth |
-| | `PATCH /api/v1/incident-reports/{id}` | Update details, status (`open`/`verified`/`dispatched`/`resolved`), or `assigned_responder_id` | Auth |
+| | `PATCH /api/v1/incident-reports/{id}` | Update details, reclassify type, transition status (`open`/`verified`/`dispatched`/`resolved`/`dismissed`), or `assigned_responder_id` | Auth |
 | | `DELETE /api/v1/incident-reports/{id}` | Delete incident report (`204`) | `admin` |
 | | `POST /api/v1/incident-reports/{id}/dispatch` | Assign responder + set `dispatched` + optional APRS Quick Message TX (returns TX WAV if enabled) | Auth |
 | | `GET /api/v1/incident-reports/{id}/nearest-responders` | PostGIS `ST_Distance` ranked active responders with latest beacon coordinates | Auth |
@@ -277,9 +277,9 @@ FastAPI generates canonical compact JSON payloads wrapped with the `S247:1:` ver
 | | `GET /api/v1/rf/events` | Server-Sent Events (SSE) stream pushing new decoded packets/incidents/beacons to the UI | Auth |
 | **Admin** *(Full CRUD)* | `GET` / `POST` / `PATCH` / `DELETE /api/v1/users[/{id}]` | Full CRUD for `admin` & `dispatcher` web accounts | `admin` |
 | | `GET` / `POST` / `PATCH` / `DELETE /api/v1/barangays[/{id}]` | Barangay list (with GeoJSON polygons) & Admin CRUD | Read: Auth / Write: `admin` |
-| | `GET` / `POST` / `PATCH /api/v1/incident-types[/{id}]` | List all types; Admin creates custom 3-char codes (`201 + Location`) & edits/soft-deactivates (`code` immutable, `is_system` protected, bumps `catalog_version`, no `DELETE`) | Read: Auth / Write: `admin` |
+| | `GET` / `POST` / `PATCH` / `DELETE /api/v1/incident-types[/{id}]` | List all types; Admin creates custom 1–24 char names (`201 + Location`), edits/soft-deactivates (`name` immutable, `is_system` protected), or hard-deletes unused custom types (`409` if referenced, `422` if `is_system`); writes bump `catalog_version` | Read: Auth / Write: `admin` |
 | | `GET /api/v1/settings/catalog-qr` | Canonical `S247:1` Shared Catalog Sync QR payload (`t: "catalog"`) | Auth |
-| | `GET` / `PATCH /api/v1/settings` | HQ coordinates, station call sign, radio defaults & `catalog_version` (`PATCH` bumps `catalog_version` on radio changes) | Read: Auth / Write: `admin` |
+| | `GET` / `PATCH /api/v1/settings` | HQ coordinates, radio timing defaults (`tx_delay_ms`, `beacon_interval_sec`), fixed `S247` network ID & `catalog_version` (`PATCH` bumps `catalog_version` on radio changes) | Read: Auth / Write: `admin` |
 
 ---
 
@@ -298,12 +298,12 @@ FastAPI generates canonical compact JSON payloads wrapped with the `S247:1:` ver
 | 3 | `/messaging` | **APRS Broadcast Messaging** | Live feed (search/filter/pagination), Quick Message composer with `175`-char counter, Advisory Template picker, HQ vs. Map Pin GPS selector, TX status badges, Resend/Retransmit, automatic AFSK audio playback + half-duplex mic mute. |
 | 4 | `/map` | **Live Map View** | Interactive OpenStreetMap + 24 San Fernando barangay polygons; 3 switchable layers/modes: **Incident Markers**, **Responder Tracking & Beacon Trails**, **Barangay Heatmap**. |
 | 5 | `/incidents` | **Incident Reports List** | Server-paginated table with search, status/type/barangay/date filters, column sorting, **Export modal (CSV, XLSX, PDF)**, New Incident button, Admin-only Delete. |
-| 6 | `/incidents/:id` | **Incident Report Detail** | Unverified-RF notice (`T6`), Unregistered/Inactive Responder warning badges, mini-map, **PostGIS Nearest Active Responders** panel, **Simple Dispatch** control (responder select + optional APRS Quick Message checkbox), status transition buttons, Operational Notes timeline (including RF `ACK` auto-notes). |
+| 6 | `/incidents/:id` | **Incident Report Detail** | Unverified-RF notice (`T6`), Unregistered/Inactive Responder & `Unlisted Type` warning badges (with reclassify / Admin promote-type action), mini-map, **PostGIS Nearest Active Responders** panel, **Simple Dispatch** control (responder select + optional APRS Quick Message checkbox), status transition buttons (including **Dismiss** for false alarms), Operational Notes timeline (including RF `ACK` auto-notes). |
 | 7 | `/incidents/new` & `/incidents/:id/edit` | **Create / Edit Incident** | Validated form with active Incident Types, interactive Leaflet map pin picker (shows live PostGIS Barangay lookup), location description, details. |
 | 8 | `/responders` & `/responders/:id` | **Field Responders & Onboarding** | Searchable/paginated directory highlighting **`Unregistered Call Sign`** & **`Inactive Responder`** badges; Responder Detail with live coords & beacon trail history. **Admin-only:** `+ Onboard Responder` form, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete. |
 | 9 | `/templates` | **Advisory Templates** | Paginated list & create/edit modal for reusable `≤ 175`-char APRS broadcasts; Admin-only Delete. |
 | 10 | `/rf-gateway` | **RF Gateway & Audio Test** | Live `rf-gateway` container health + graceful fallback status (`T3`), Acoustic Mic status/controls, and WAV file test uploader (for acoustic-free verification/grading). |
-| 11 | `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` | **Administration & Settings** | **Admin-only** sidebar section for User/Role CRUD, Barangay GeoJSON CRUD, Dynamic Incident Types (`is_system` protected + custom 3-char types) with printable **Shared Catalog Sync QR** modal, and HQ/Station Settings; Dispatcher sees personal account info + read-only **Shared Catalog Sync QR** in `/settings`. |
+| 11 | `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` | **Administration & Settings** | **Admin-only** sidebar section for User/Role CRUD, Barangay GeoJSON CRUD, Dynamic Incident Types (`is_system` protected + custom 1–24 char names, delete-unused / soft-deactivate) with printable **Shared Catalog Sync QR** modal, and HQ/Radio Settings (fixed `S247` network ID); Dispatcher sees personal account info + read-only **Shared Catalog Sync QR** in `/settings`. |
 
 ---
 

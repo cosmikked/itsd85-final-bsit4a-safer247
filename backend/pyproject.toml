@@ -8,7 +8,19 @@ version = "0.1.0"
 description = "SAFER 247 (ITSD 85 Edition) — FastAPI, PostGIS & APRS Command Center Backend"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14,<2.0",
+    "argon2-cffi>=23.1,<26.0",
+    "fastapi>=0.115,<1.0",
+    "geoalchemy2>=0.15.2,<1.0",
+    "httpx>=0.28,<1.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "pydantic-settings>=2.6,<3.0",
     "pyham_ax25>=1.0.3",
+    "pyjwt>=2.10,<3.0",
+    "python-multipart>=0.0.18,<1.0",
+    "shapely>=2.0,<3.0",
+    "sqlalchemy>=2.0.36,<3.0",
+    "uvicorn[standard]>=0.32,<1.0",
 ]
 
 [project.optional-dependencies]

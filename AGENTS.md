@@ -10,7 +10,7 @@ This file governs all AI coding agents working inside `itsd85/`. Read this file,
 - **Strict Code Provenance:**
   - **NEVER** read from, copy, or reuse code/UI from `../web/`.
   - Reuse **only** the verified Python APRS codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`).
-  - **NEVER** break wire-protocol compatibility with `../mobile/` (locked 3-tag wire format `[BCN]`, `[QM]`, `[IR]`, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char body, 3-char uppercase alphanumeric `<TYPE>` code `^[A-Z0-9]{3}$`).
+  - **NEVER** break wire-protocol compatibility with `../mobile/` (locked 3-tag wire format `[BCN]`, `[QM]`, `[IR]`, fixed `S247` AX.25 network source filter, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char `[QM]` / `≤ 155`-char `[IR]` body, 1–24 char `<TYPE_NAME>` with legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases).
 
 ---
 
@@ -41,8 +41,8 @@ Do **not** invent or re-introduce features excluded from [PRD.md](./PRD.md):
 - **NO** `viewer` role and **NO** public (no-login) map.
 - **NO** `rf_telemetry_logs` table or T4 traceability logging.
 - **NO** overdue/stale responder beacon alert engine.
-- **Protect the 5 baseline `is_system = true` RF Incident Types (`FRE`, `FLD`, `VEH`, `MED`, `LND`) from deletion/deactivation.** Admin may Create/Edit/Soft-Deactivate custom 3-char uppercase immutable codes (`^[A-Z0-9]{3}$`) distributed offline via the Shared Catalog Sync QR (`S247:1`), with no-drop RF decoding—**NO** hard-delete of `incident_types` and **NO** `code` mutation.
-- **NO** new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and **NO** mobile HTTP/online sync or Roster Sync QR in `v1.0` (mobile onboarding & catalog sync stay 100% offline via Personal Onboarding QR + Shared Catalog Sync QR).
+- **Protect the 5 baseline `is_system = true` RF Incident Types (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`) from deletion/deactivation.** Admin may Create/Edit/Soft-Deactivate custom 1–24 char immutable names (hard-delete allowed ONLY on unused `is_system = false` types; **NO** `name` mutation), distributed offline via the Shared Catalog Sync QR (`S247:1`), with no-drop RF decoding (including legacy 3-char RX aliases) and never auto-adding unlisted RF type names to `incident_types`.
+- **NO** new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and **NO** mobile HTTP/online sync or Roster Sync QR in `v1.0` (mobile onboarding & catalog sync stay 100% offline via Personal Onboarding QR + Shared Catalog Sync QR; AX.25 source stays fixed to `S247`).
 
 ---
 
