@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import login_rate_limiter
 from app.db.session import get_session_factory, reset_db_caches
 from app.main import create_app
-from app.services.catalog import upsert_setting
+from app.services.qr_catalog import upsert_setting
 
 
 @pytest.fixture(autouse=True)
