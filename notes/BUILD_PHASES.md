@@ -37,9 +37,9 @@
 ## Phase 2 — Database Schema, PostGIS Migrations & Seed Data (`D1–D3`)
 **Goal:** Stand up all 11 normalized PostgreSQL 17 + PostGIS tables via Alembic migrations and seed realistic San Fernando, Bukidnon data.
 
-- [ ] Configure SQLAlchemy 2.0 + GeoAlchemy2 + Alembic (`backend/app/db/models.py`, `session.py`, `alembic/`):
+- [x] Configure SQLAlchemy 2.0 + GeoAlchemy2 + Alembic (`backend/app/db/models.py`, `session.py`, `alembic/`):
   - Tables: `users` (`admin` | `dispatcher`), `barangays` (`MULTIPOLYGON` + `POINT`), `incident_types` (1–24 char immutable `name`, `is_system` protecting the 5 baseline defaults, `is_active`), `responders` (UPPERCASE normalized immutable `call_sign`, `is_registered`, `is_active`), `responder_locations`, `messages`, `message_transmission_attempts`, `advisory_templates`, `incident_reports` (`raw_incident_type_name`, `responder_id`, `assigned_responder_id`, 5 statuses `open`/`verified`/`dispatched`/`resolved`/`dismissed` + `dismissed_at`, `UNIQUE(responder_id, report_code)` + partial `UNIQUE(report_code) WHERE responder_id IS NULL`), `incident_notes`, `system_settings` (`catalog_version`, `beacon_interval_sec`, HQ coords, TX delay; AX.25 source fixed to `S247`).
-- [ ] Generate clean initial Alembic migration (`0001_initial_schema.py`) with PKs, FKs, unique/check constraints, partial unique index, and GiST spatial indexes.
+- [x] Generate clean initial Alembic migration (`0001_initial_schema.py`) with PKs, FKs, unique/check constraints, partial unique index, and GiST spatial indexes.
 - [ ] Build idempotent `backend/app/db/seed.py`:
   - Loads all **24 official San Fernando barangays** from `backend/data/san-fernando-barangays.geojson` (`ST_Multi(ST_GeomFromGeoJSON(...))` + `ST_Centroid(...)`).
   - Seeds the **5 baseline RF incident types (`is_system = true`)** (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`).
