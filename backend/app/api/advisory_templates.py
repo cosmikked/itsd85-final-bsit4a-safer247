@@ -62,6 +62,7 @@ class AdvisoryTemplateUpdateRequest(BaseModel):
 
 
 def _validate_template_body(raw_body: str) -> str:
+    # Trim blank padding and verify the message fits the 175-char single-line APRS [QM] budget.
     cleaned = raw_body.strip()
     if not cleaned:
         raise ApiError(
@@ -77,6 +78,7 @@ def _validate_template_body(raw_body: str) -> str:
             f"Template body exceeds {MAX_BODY_LENGTH} characters.",
             details=[{"field": "body", "message": f"Max {MAX_BODY_LENGTH} chars."}],
         )
+    # Enforce printable ASCII (`0x20..0x7E`) with zero newlines so radio frames never break.
     try:
         validate_ascii_line(cleaned, "Template body")
     except ValueError as exc:
@@ -161,6 +163,8 @@ def create_advisory_template(
         raise ApiError(422, "VALIDATION_ERROR", "Title and category cannot be blank.")
     body = _validate_template_body(payload.body)
 
+    # Both admin and dispatcher may create/edit advisory templates,
+    # while DELETE below is restricted to `admin` only (B4 RBAC matrix).
     existing = db.scalar(
         select(AdvisoryTemplate).where(func.lower(AdvisoryTemplate.title) == title.lower())
     )

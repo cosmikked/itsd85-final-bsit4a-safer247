@@ -84,6 +84,7 @@ def login(
     settings = get_settings()
     username_clean = payload.username.strip()
     client_ip = request.client.host if request.client else "unknown"
+    # Rate-limit per (IP, username) so brute-force attempts on one account don't lock others.
     rate_key = f"{client_ip}:{username_clean.lower()}"
 
     login_rate_limiter.check_allowed(
@@ -93,6 +94,8 @@ def login(
     )
 
     user = db.scalar(select(User).where(func.lower(User.username) == username_clean.lower()))
+    # Return the same generic 401 message for missing, inactive, or wrong-password checks
+    # so attackers cannot probe which usernames exist.
     if user is None or not user.is_active or not verify_password(
         payload.password, user.password_hash
     ):
@@ -101,6 +104,7 @@ def login(
         )
         raise ApiError(401, "UNAUTHORIZED", "Invalid username or password.")
 
+    # Clear failure counter after valid login and stamp user_id for structured request logs.
     login_rate_limiter.reset(rate_key)
     request.state.user_id = str(user.id)
     return _build_token_response(user)
@@ -113,12 +117,14 @@ def refresh_tokens(
     db: Annotated[Session, Depends(get_db)],
 ) -> TokenResponse:
     """Exchange a valid refresh JWT for a fresh access + refresh token pair."""
+    # `expected_type="refresh"` blocks normal 1h access tokens from being abused to refresh.
     claims = decode_token(payload.refresh_token, expected_type="refresh")
     try:
         user_id = uuid.UUID(str(claims["sub"]))
     except ValueError as exc:
         raise ApiError(401, "UNAUTHORIZED", "Invalid refresh token subject.") from exc
 
+    # Re-check DB so deactivated/deleted users cannot mint new tokens with an old refresh JWT.
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise ApiError(401, "UNAUTHORIZED", "User account is inactive or no longer exists.")

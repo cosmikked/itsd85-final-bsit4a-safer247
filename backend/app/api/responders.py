@@ -21,7 +21,7 @@ from app.core.security import require_admin, require_auth
 from app.db.models import Barangay, Responder, ResponderLocation, User
 from app.db.session import get_db
 from app.radio.codecs.safer_tag import MAX_SENDER_LENGTH, validate_ascii_line
-from app.services.catalog import build_onboarding_qr_payload
+from app.services.qr_catalog import build_onboarding_qr_payload
 
 router = APIRouter(prefix="/api/v1/responders", tags=["Responders"])
 
@@ -137,6 +137,7 @@ class ResponderUpdateRequest(BaseModel):
 
 
 def _normalize_call_sign(raw: str) -> str:
+    # Normalize to UPPERCASE trimmed so `fire-01` and `FIRE-01` never split into two units.
     cleaned = raw.strip().upper()
     if not cleaned or len(cleaned) > MAX_SENDER_LENGTH:
         raise ApiError(
@@ -145,6 +146,7 @@ def _normalize_call_sign(raw: str) -> str:
             f"Call sign must be 1..{MAX_SENDER_LENGTH} characters.",
             details=[{"field": "call_sign", "message": "Invalid call sign length."}],
         )
+    # Reject non-ASCII/newlines/delimiters so the call sign fits `[TAG|<SENDER>]` safely.
     try:
         validate_ascii_line(cleaned, "Call sign")
     except ValueError as exc:
@@ -169,6 +171,8 @@ def _fetch_latest_locations(
 ) -> dict[uuid.UUID, LocationSnapshotOut]:
     if not responder_ids:
         return {}
+    # Use PostgreSQL `DISTINCT ON (responder_id)` to fetch every responder's newest GPS fix
+    # in one round-trip instead of running N separate queries for a page of responders.
     rows = (
         db.execute(
             select(
@@ -337,6 +341,8 @@ def get_responders_tracking(
         .all()
     )
 
+    # Query ordered newest-first, keep up to `trail_limit` points per unit, then reverse each
+    # slice so Map View polylines draw chronologically from oldest -> newest.
     grouped: dict[uuid.UUID, list[Any]] = defaultdict(list)
     for row in loc_rows:
         bucket = grouped[row["responder_id"]]
@@ -460,6 +466,7 @@ def update_responder(
         responder.team_type = cleaned_team
     if payload.is_registered is not None:
         responder.is_registered = payload.is_registered
+        # Record which admin approved an auto-discovered RF call sign (`is_registered: false->true`).
         if payload.is_registered and responder.onboarded_by_user_id is None:
             responder.onboarded_by_user_id = admin.id
     if payload.is_active is not None:

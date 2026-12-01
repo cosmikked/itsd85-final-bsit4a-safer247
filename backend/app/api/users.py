@@ -55,6 +55,7 @@ class UserCreateRequest(BaseModel):
 class UserUpdateRequest(BaseModel):
     """Partial update payload for an existing user account."""
 
+    # `extra="forbid"` rejects unexpected fields (e.g. attempting to mutate `username`).
     model_config = ConfigDict(extra="forbid")
 
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -65,6 +66,7 @@ class UserUpdateRequest(BaseModel):
 
 @router.get("", response_model=UserListResponse)
 def list_users(
+    # `_admin` enforces server-side RBAC (`403` for dispatcher) even if unused in body.
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
     params: Annotated[ListParams, Depends(get_list_params)],
@@ -84,6 +86,7 @@ def list_users(
     count_stmt = select(func.count()).select_from(User).where(*filters)
     total = int(db.scalar(count_stmt) or 0)
 
+    # Whitelist sortable columns so `?sort=` cannot reference arbitrary model attributes.
     order_expr = resolve_sort_column(
         params.sort,
         {
@@ -126,6 +129,7 @@ def create_user(
     if len(username) < 3 or not full_name:
         raise ApiError(422, "VALIDATION_ERROR", "Username (>= 3 chars) and full name required.")
 
+    # Case-insensitive uniqueness check prevents `Admin` vs `admin` lookalike duplicates.
     existing = db.scalar(select(User).where(func.lower(User.username) == username.lower()))
     if existing is not None:
         raise ApiError(409, "CONFLICT", f"Username '{username}' is already taken.")
@@ -142,6 +146,7 @@ def create_user(
     db.refresh(user)
 
     body = UserOut.model_validate(user).model_dump(mode="json")
+    # ITSD 85 B1/B5 convention: POST returns 201 Created plus Location header of new resource.
     return JSONResponse(
         status_code=201,
         content=body,
@@ -161,6 +166,7 @@ def update_user(
     if user is None:
         raise ApiError(404, "NOT_FOUND", "User not found.")
 
+    # Guard against accidentally locking the only active admin out of the Command Center.
     if user.id == admin.id:
         if payload.is_active is False:
             raise ApiError(422, "VALIDATION_ERROR", "You cannot deactivate your own account.")

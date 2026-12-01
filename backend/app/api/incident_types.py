@@ -16,7 +16,7 @@ from app.core.security import require_admin, require_auth
 from app.db.models import IncidentReport, IncidentType, User
 from app.db.session import get_db
 from app.radio.protocol import normalize_incident_type_name
-from app.services.catalog import bump_catalog_version
+from app.services.qr_catalog import bump_catalog_version
 
 router = APIRouter(prefix="/api/v1/incident-types", tags=["Incident Types"])
 
@@ -52,6 +52,8 @@ class IncidentTypeCreateRequest(BaseModel):
 class IncidentTypeUpdateRequest(BaseModel):
     """Partial update payload (`name` is immutable once created)."""
 
+    # `extra="forbid"` rejects any attempt to rename `name` after creation (`422`),
+    # keeping RF wire labels consistent across synced and unsynced mobile phones.
     model_config = ConfigDict(extra="forbid")
 
     description: str | None = Field(default=None, max_length=300)
@@ -77,6 +79,7 @@ def list_incident_types(
         )
 
     total = int(db.scalar(select(func.count()).select_from(IncidentType).where(*filters)) or 0)
+    # Default order pins the 5 protected system defaults first, then custom types by ID.
     if params.sort:
         order_clauses = [
             resolve_sort_column(
@@ -124,6 +127,8 @@ def create_incident_type(
     db: Annotated[Session, Depends(get_db)],
 ) -> JSONResponse:
     """Create a custom 1..24 char incident type and bump `catalog_version` (`Admin`)."""
+    # Enforce 1..24 char ASCII RF rules and resolve legacy 3-char aliases (e.g. FRE -> Fire)
+    # so creating "FRE" collides cleanly with the existing "Fire" default (`409 Conflict`).
     normalized = normalize_incident_type_name(payload.name)
     if normalized is None:
         raise ApiError(
@@ -149,6 +154,8 @@ def create_incident_type(
         is_active=True,
     )
     db.add(item)
+    # Flush to obtain ID and bump `catalog_version` in the same atomic transaction so
+    # Shared Catalog Sync QRs immediately reflect the new type.
     db.flush()
     bump_catalog_version(db)
     db.commit()
@@ -174,6 +181,7 @@ def update_incident_type(
     if item is None:
         raise ApiError(404, "NOT_FOUND", "Incident type not found.")
 
+    # Protect the 5 baseline defaults from deactivation so Web & fresh APKs stay aligned.
     if item.is_system and payload.is_active is False:
         raise ApiError(
             422,
@@ -181,6 +189,7 @@ def update_incident_type(
             "Baseline system incident types cannot be deactivated.",
         )
 
+    # Track actual field edits so empty PATCH payloads don't unnecessarily bump QR version.
     changed = False
     if "description" in payload.model_fields_set:
         item.description = payload.description.strip() if payload.description else None
@@ -216,6 +225,8 @@ def delete_incident_type(
             "Baseline system incident types cannot be deleted.",
         )
 
+    # Only unused custom types may be hard-deleted; referenced types must use soft-deactivate
+    # via PATCH (`is_active=false`) so historical incident reports never lose their category.
     ref_count = int(
         db.scalar(
             select(func.count())

@@ -63,6 +63,7 @@ class BarangayUpdateRequest(BaseModel):
 
 
 def _validate_geojson_polygon(geometry: dict[str, Any]) -> str:
+    # Accept standard Polygon or MultiPolygon GeoJSON; PostGIS upgrades Polygon via ST_Multi.
     geom_type = geometry.get("type")
     coords = geometry.get("coordinates")
     if geom_type not in ("Polygon", "MultiPolygon") or not isinstance(coords, list) or not coords:
@@ -76,6 +77,7 @@ def _validate_geojson_polygon(geometry: dict[str, Any]) -> str:
 
 
 def _fetch_barangay_out(db: Session, barangay_id: int, include_geometry: bool) -> BarangayOut:
+    # Cast Geography -> Geometry so PostGIS ST_Y/ST_X can extract lat/lng cleanly.
     cols = [
         Barangay.id,
         Barangay.psgc_code,
@@ -85,6 +87,7 @@ def _fetch_barangay_out(db: Session, barangay_id: int, include_geometry: bool) -
         func.ST_X(cast(Barangay.centroid, Geometry)).label("centroid_lng"),
         Barangay.created_at,
     ]
+    # Skip full polygon serialization unless requested so dropdown lists stay fast.
     if include_geometry:
         cols.append(func.ST_AsGeoJSON(Barangay.boundary).label("geojson"))
 
@@ -214,12 +217,14 @@ def create_barangay(
     _ensure_unique_barangay(db, name=name, psgc_code=psgc_code)
     geojson_str = _validate_geojson_polygon(payload.geometry)
 
+    # Compute area_km2 from WGS84 geography meters squared when the caller omits it.
     area_expr = (
         ":area_km2"
         if payload.area_km2 is not None
         else "round((ST_Area(ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326)"
         "::geography) / 1000000.0)::numeric, 2)::double precision"
     )
+    # Use PostGIS directly to normalize Polygon -> MultiPolygon and derive the centroid.
     sql = text(
         f"""
         INSERT INTO barangays (psgc_code, name, area_km2, boundary, centroid)

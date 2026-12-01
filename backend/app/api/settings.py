@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_admin, require_auth
 from app.db.models import User
 from app.db.session import get_db
-from app.services.catalog import (
+from app.services.qr_catalog import (
     build_catalog_qr_payload,
     bump_catalog_version,
     read_runtime_settings,
@@ -35,6 +35,7 @@ class SystemSettingsOut(BaseModel):
 class SystemSettingsUpdateRequest(BaseModel):
     """Admin settings update payload (AX.25 source stays fixed to `S247`)."""
 
+    # `extra="forbid"` ensures `rf_network_source` / `catalog_version` cannot be overwritten.
     model_config = ConfigDict(extra="forbid")
 
     hq_latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
@@ -72,6 +73,7 @@ def update_system_settings(
     if payload.hq_longitude is not None:
         upsert_setting(db, "hq_longitude", payload.hq_longitude)
 
+    # Only radio timing changes affect mobile QRs, so HQ map pin edits do not bump version.
     radio_changed = False
     if payload.tx_delay_ms is not None:
         upsert_setting(db, "tx_delay_ms", payload.tx_delay_ms)
@@ -89,6 +91,7 @@ def update_system_settings(
 
 @router.get("/catalog-qr", response_model=QrPayloadResponse)
 def get_shared_catalog_qr(
+    # Readable by both admin and dispatcher so any radio operator at HQ can show the QR.
     _user: Annotated[User, Depends(require_auth)],
     db: Annotated[Session, Depends(get_db)],
 ) -> QrPayloadResponse:

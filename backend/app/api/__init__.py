@@ -3,7 +3,9 @@
 from .advisory_templates import router as advisory_templates_router
 from .auth import router as auth_router
 from .barangays import router as barangays_router
+from .dashboard import router as dashboard_router
 from .health import router as health_router
+from .incident_reports import router as incident_reports_router
 from .incident_types import router as incident_types_router
 from .responders import router as responders_router
 from .settings import router as settings_router
@@ -13,7 +15,9 @@ __all__ = [
     "advisory_templates_router",
     "auth_router",
     "barangays_router",
+    "dashboard_router",
     "health_router",
+    "incident_reports_router",
     "incident_types_router",
     "responders_router",
     "settings_router",
