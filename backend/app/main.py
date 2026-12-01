@@ -13,7 +13,9 @@ from app.api import (
     health_router,
     incident_reports_router,
     incident_types_router,
+    messages_router,
     responders_router,
+    rf_router,
     settings_router,
     users_router,
 )
@@ -57,7 +59,9 @@ def create_app() -> FastAPI:
     application.include_router(incident_types_router)
     application.include_router(responders_router)
     application.include_router(incident_reports_router)
+    application.include_router(messages_router)
     application.include_router(advisory_templates_router)
+    application.include_router(rf_router)
     application.include_router(settings_router)
 
     return application

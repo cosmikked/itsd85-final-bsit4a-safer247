@@ -7,7 +7,9 @@ from .dashboard import router as dashboard_router
 from .health import router as health_router
 from .incident_reports import router as incident_reports_router
 from .incident_types import router as incident_types_router
+from .messages import router as messages_router
 from .responders import router as responders_router
+from .rf import router as rf_router
 from .settings import router as settings_router
 from .users import router as users_router
 
@@ -19,7 +21,9 @@ __all__ = [
     "health_router",
     "incident_reports_router",
     "incident_types_router",
+    "messages_router",
     "responders_router",
+    "rf_router",
     "settings_router",
     "users_router",
 ]
