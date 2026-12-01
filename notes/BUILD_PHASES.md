@@ -52,7 +52,7 @@
 ## Phase 3 — FastAPI `/api/v1` REST Backend (`B1–B9`, `Q4`)
 **Goal:** Implement the complete REST API conforming strictly to ITSD 85 Section 6 standards.
 
-- [ ] **Core Infrastructure:**
+- [x] **Core Infrastructure:**
   - Argon2 password hashing + **Pure JWT Bearer** auth (`access_token` 1h + `refresh_token` 7d) + `require_admin` / `require_auth` dependencies (`B3`, `B4`).
   - Login rate limiting returning `429 Too Many Requests` (`Q4`).
   - Global exception handlers producing unified `{ "error": { "code", "message", "details" } }` JSON (`B1`, `B5`) with zero stack traces on `500`.
