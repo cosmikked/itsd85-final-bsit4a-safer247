@@ -28,6 +28,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.radio import generate_report_id
 from app.radio.codecs.safer_tag import MAX_BODY_LENGTH, MAX_REPORT_ID_LENGTH
+from app.services.gis import resolve_barangay_by_point
 from app.services.rf_tx import transmit_quick_message
 
 router = APIRouter(prefix="/api/v1/incident-reports", tags=["Incident Reports"])
@@ -184,21 +185,6 @@ class IncidentNotesListResponse(BaseModel):
     """Chronological operational notes list."""
 
     data: list[IncidentNoteOut]
-
-
-def resolve_barangay_by_point(db: Session, lat: float, lng: float) -> Barangay | None:
-    """Resolve San Fernando barangay containing `(lat, lng)` via PostGIS `ST_Contains`."""
-    # PostGIS expects `(longitude, latitude)` order (`X, Y`) in SRID 4326.
-    return db.scalar(
-        select(Barangay)
-        .where(
-            func.ST_Contains(
-                Barangay.boundary,
-                func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326),
-            )
-        )
-        .limit(1)
-    )
 
 
 def _incident_select_statement():
