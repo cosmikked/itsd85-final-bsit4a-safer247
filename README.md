@@ -6,26 +6,141 @@
 
 ---
 
-## Quick Command Cheat Sheet (Phases 0–2)
+## Prerequisites
 
-### 1. Backend Python Environment (`backend/`)
+- **Docker Desktop** (running, for PostgreSQL 17 + PostGIS and `rf-gateway` Direwolf container)
+- **Python 3.12+** (`py -3.12`)
+- **Node.js 20+ & npm** (for `frontend/`)
+
+---
+
+## Step-by-Step Local Development Setup
+
+### Step 1: Configure `.env` (One-Time)
+Run from `C:\Projects\capstone2026\safer247\itsd85`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the `CHANGE_ME_*` placeholders for local development (never commit `.env`):
+- `POSTGRES_USER=safer247`
+- `POSTGRES_PASSWORD=safer247_dev_only`
+- `POSTGRES_DB=safer247`
+- `DATABASE_URL=postgresql+psycopg://safer247:safer247_dev_only@127.0.0.1:5433/safer247`
+- `JWT_SECRET_KEY=<at-least-32-character-random-secret>`
+- `SEED_ADMIN_PASSWORD=AdminDevPassword2026!`
+- `SEED_DISPATCHER_PASSWORD=DispatcherDevPassword2026!`
+- `RF_GATEWAY_URL=http://127.0.0.1:8100`
+
+*(Note: `127.0.0.1:5433` and `127.0.0.1:8100` are for running FastAPI directly on Windows against local Docker containers. Inside Phase 5 Docker Compose, those hostnames use `db:5432` and `rf-gateway:8100`.)*
+
+---
+
+### Step 2: Start PostgreSQL 17 + PostGIS Container
+With **Docker Desktop** running, start the local PostGIS database on port `5433` (avoids conflicts with any local Windows Postgres on `5432`):
+
+```powershell
+docker run -d --name safer247-postgis-dev `
+  -e POSTGRES_USER=safer247 `
+  -e POSTGRES_PASSWORD=safer247_dev_only `
+  -e POSTGRES_DB=safer247 `
+  -p 127.0.0.1:5433:5432 `
+  postgis/postgis:17-3.5-alpine
+```
+
+*(If the container already exists from an earlier session, run `docker start safer247-postgis-dev` instead.)*
+
+---
+
+### Step 3: Build & Start the `rf-gateway` Container (Direwolf + AFSK Bridge)
+Run from `C:\Projects\capstone2026\safer247\itsd85`:
+
+```powershell
+# 1. Build the Linux Direwolf + FastAPI image (one-time or after rf-gateway/ changes)
+docker build -t safer247-rf-gateway ./rf-gateway
+
+# 2. Start the container on localhost:8100
+docker run -d --name safer247-rf-gateway-dev -p 127.0.0.1:8100:8100 safer247-rf-gateway
+```
+
+*(Optional: you can skip or stop `safer247-rf-gateway-dev` to test `T3` graceful offline fallback—messages queue safely and `/api/health` reports `rf_gateway: offline`.)*
+
+---
+
+### Step 4: Set Up Backend Python Environment, Migrate & Seed
 Run from `C:\Projects\capstone2026\safer247\itsd85\backend`:
 
 ```powershell
-# Create virtual environment (one-time)
+# 1. Create virtual environment (one-time)
 py -3.12 -m venv .venv
 
-# Install backend + dev tools (one-time or after pyproject.toml changes)
+# 2. Install backend + dev dependencies (one-time or after pyproject.toml changes)
 .\.venv\Scripts\pip.exe install -e ".[dev]"
 
+# 3. Apply Alembic migrations and verify zero model/schema drift
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\alembic.exe check
+
+# 4. Run the idempotent PostGIS seed script (24 barangays, 5 system types, demo accounts, sample data)
+.\.venv\Scripts\python.exe -m app.db.seed
+```
+
+---
+
+### Step 5: Run the FastAPI Backend Server
+From `C:\Projects\capstone2026\safer247\itsd85\backend`:
+
+```powershell
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Once running:
+- **Health Check:** [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
+- **OpenAPI / Swagger UI:** [http://127.0.0.1:8000/api/docs](http://127.0.0.1:8000/api/docs)
+
+---
+
+### Step 6: Set Up & Run the Frontend Dev Server
+Open a second terminal in `C:\Projects\capstone2026\safer247\itsd85\frontend`:
+
+```powershell
+# 1. Install npm packages (one-time or after package.json changes)
+npm install
+
+# 2. Start Vite dev server on http://localhost:5173 (proxies /api/* to http://127.0.0.1:8000)
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) in your browser.
+
+---
+
+### Step 7: Stopping Local Containers When Done
+```powershell
+docker stop safer247-postgis-dev safer247-rf-gateway-dev
+```
+To remove them completely: `docker rm safer247-postgis-dev safer247-rf-gateway-dev` (note: removing `safer247-postgis-dev` deletes its local dev database data).
+
+---
+
+## Verification, Linting & Utility Commands
+
+### Backend (`backend/`)
+Run from `C:\Projects\capstone2026\safer247\itsd85\backend`:
+
+```powershell
 # Lint backend code (including Alembic scripts) with Ruff
 .\.venv\Scripts\ruff.exe check app tests alembic
 
-# Run backend unit tests
+# Run backend tests (requires running PostGIS container & DATABASE_URL in .env)
 .\.venv\Scripts\pytest.exe -v
+
+# Export OpenAPI 3 spec to docs/03-api/openapi.yaml
+.\.venv\Scripts\python.exe scripts\export_openapi.py
 ```
 
-### 2. RF Gateway Linting & Unit Tests (`rf-gateway/`)
+### RF Gateway (`rf-gateway/`)
 Run from `C:\Projects\capstone2026\safer247\itsd85`:
 
 ```powershell
@@ -34,61 +149,25 @@ Run from `C:\Projects\capstone2026\safer247\itsd85`:
 
 # Run offline unit tests (no Docker required)
 .\backend\.venv\Scripts\pytest.exe rf-gateway\tests\unit -v
-```
 
-### 3. Build & Test the Linux Direwolf `rf-gateway` Container (Docker Desktop)
-Make sure **Docker Desktop** is running, then run from `C:\Projects\capstone2026\safer247\itsd85`:
-
-```powershell
-# 1. Bake the Linux Direwolf + FastAPI image from rf-gateway/Dockerfile
-docker build -t safer247-rf-gateway ./rf-gateway
-
-# 2. Start the container in the background (temporarily bound to localhost:8100 for Phase 1 testing)
-docker run --rm -d --name safer247-rf-gateway-test -p 127.0.0.1:8100:8100 safer247-rf-gateway
-
-# 3. Verify /health, all 4 Android test WAVs (atest + live UDP->KISS), and TX->RX round-trip
+# Verify /health, 4 Android test WAVs, and TX->RX round-trip (requires safer247-rf-gateway-dev running)
 .\backend\.venv\Scripts\python.exe rf-gateway\tests\integration\verify_roundtrip.py --base-url http://127.0.0.1:8100
-
-# 4. (Optional) View live Direwolf + FastAPI container logs
-docker logs safer247-rf-gateway-test
-
-# 5. Stop and auto-remove the test container
-docker stop safer247-rf-gateway-test
 ```
 
-*(Note: In Phase 5 `compose.yaml`, `rf-gateway` port `:8100` is kept strictly internal to the Docker network and is never published to the host or internet.)*
-
-### 4. Local PostgreSQL 17 + PostGIS Setup, Migrations & Seed (Phase 2)
-Run from `C:\Projects\capstone2026\safer247\itsd85\backend` with **Docker Desktop** running:
+### Frontend (`frontend/`)
+Run from `C:\Projects\capstone2026\safer247\itsd85\frontend`:
 
 ```powershell
-# 1. Start a disposable local PostgreSQL 17 + PostGIS container
-#    (Mapped to localhost:5433 to avoid conflicts with any local Windows Postgres/Hyper-V port 5432)
-docker run --rm -d --name safer247-postgis-dev -e POSTGRES_USER=safer247 -e POSTGRES_PASSWORD=safer247_dev_only -e POSTGRES_DB=safer247 -p 127.0.0.1:5433:5432 postgis/postgis:17-3.5-alpine
+# Lint frontend code
+npm run lint
 
-# 2. Set session-only local dev credentials (never commit real secrets)
-$env:DATABASE_URL="postgresql+psycopg://safer247:safer247_dev_only@127.0.0.1:5433/safer247"
-$env:SEED_ADMIN_PASSWORD="AdminDevPassword2026!"
-$env:SEED_DISPATCHER_PASSWORD="DispatcherDevPassword2026!"
-
-# 3. Apply Alembic migrations and verify zero model/schema drift
-.\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\alembic.exe check
-
-# 4. Run the idempotent PostGIS seed script (safe to run repeatedly)
-.\.venv\Scripts\python.exe -m app.db.seed
-
-# 5. Inspect tables & verify PostGIS ST_Contains resolves HQ (7.9186, 125.3286) to Halapitan
-docker exec safer247-postgis-dev psql -U safer247 -d safer247 -c "\dt"
-docker exec safer247-postgis-dev psql -U safer247 -d safer247 -c "SELECT name, psgc_code, area_km2 FROM barangays WHERE ST_Contains(boundary, ST_SetSRID(ST_MakePoint(125.3286, 7.9186), 4326));"
-
-# 6. Stop and auto-remove the temporary dev container when finished
-docker stop safer247-postgis-dev
+# Build production bundle
+npm run build
 ```
 
 ---
 
-## Open-Source Libraries & License Credits (Phases 0–2)
+## Open-Source Libraries & License Credits
 
 | Component | License | Role |
 | --- | --- | --- |
@@ -111,7 +190,11 @@ docker stop safer247-postgis-dev
 | **`python-multipart`** | Apache-2.0 | Multipart form & audio upload parsing |
 | **Pytest / pytest-cov** | MIT | Automated test suite |
 | **Ruff** | MIT | Python linter |
+| **React** | MIT | Frontend UI library |
+| **Vite** | MIT | Frontend dev server & bundler |
+| **Tailwind CSS** | MIT | Utility-first CSS framework |
+| **ESLint** | MIT | JavaScript/React linter |
 
 ---
 
-*(Additional sections — Live URL, API Docs, Demo Accounts, `docker compose` stack, and Backup/Restore — will be added as Phases 3–6 are completed.)*
+*(Additional sections — Live URL, `docker compose` stack, CI/CD, and Backup/Restore — will be added as Phases 4–6 are completed.)*
