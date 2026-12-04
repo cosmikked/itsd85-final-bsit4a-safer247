@@ -9,6 +9,7 @@ interface Props {
   pin: [number, number] | null;
   barangays: BarangayGeo[];
   onPick: (lat: number, lng: number) => void;
+  className?: string;
 }
 
 function ClickToPlace({ onPick }: { onPick: Props["onPick"] }) {
@@ -26,9 +27,9 @@ function KeepPinVisible({ pin }: { pin: [number, number] | null }) {
 }
 
 /** Click the map to drop the incident pin; barangay outlines show where it lands. */
-export default function PinPickerMap({ center, pin, barangays, onPick }: Props) {
+export default function PinPickerMap({ center, pin, barangays, onPick, className }: Props) {
   return (
-    <MapContainer center={pin ?? center} zoom={12} className="h-80 w-full rounded-md lg:h-[28rem]">
+    <MapContainer center={pin ?? center} zoom={12} className={className ?? "h-80 w-full rounded-md lg:h-[28rem]"}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

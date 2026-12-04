@@ -7,6 +7,7 @@ import EditIncidentPage from "@/features/incidents/form/EditIncidentPage";
 import NewIncidentPage from "@/features/incidents/form/NewIncidentPage";
 import IncidentsPage from "@/features/incidents/IncidentsPage";
 import MapPage from "@/features/map/MapPage";
+import MessagingPage from "@/features/messaging/MessagingPage";
 import ResponderDetailPage from "@/features/responders/ResponderDetailPage";
 import ResponderDirectoryPage from "@/features/responders/ResponderDirectoryPage";
 import ComingSoon from "@/pages/ComingSoon";
@@ -14,7 +15,7 @@ import LoginPage from "@/pages/LoginPage";
 import SettingsPage from "@/pages/SettingsPage";
 
 // Screens still to build (see BUILD_PHASES.md Phase 4) point at <ComingSoon />.
-const placeholders = ["/messaging", "/templates", "/rf-gateway"];
+const placeholders = ["/templates", "/rf-gateway"];
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "/", element: <DashboardPage /> },
           { path: "/map", element: <MapPage /> },
+          { path: "/messaging", element: <MessagingPage /> },
           { path: "/responders", element: <ResponderDirectoryPage /> },
           { path: "/responders/:id", element: <ResponderDetailPage /> },
           { path: "/incidents", element: <IncidentsPage /> },

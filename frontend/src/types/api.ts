@@ -230,3 +230,62 @@ export interface TrackedResponder {
   latest_location: LocationSnapshot | null;
   trail: TrailPoint[];
 }
+
+export type TransmissionStatus =
+  | "received"
+  | "queued"
+  | "preparing"
+  | "sending"
+  | "audio_complete"
+  | "failed"
+  | "canceled";
+
+export interface Message {
+  id: string;
+  direction: "incoming" | "outgoing";
+  sender_responder_id: string | null;
+  sender_call_sign: string | null;
+  sender_is_registered: boolean | null;
+  sender_is_active: boolean | null;
+  sender_user_id: string | null;
+  sender_username: string | null;
+  body: string;
+  raw_tnc2: string | null;
+  decoded_payload: Record<string, unknown> | null;
+  lat: number | null;
+  lng: number | null;
+  transmission_status: TransmissionStatus;
+  attempt_count: number;
+  sent_at: string | null;
+  received_at: string | null;
+  created_at: string;
+}
+
+export interface MessageAttempt {
+  id: number;
+  message_id: string;
+  attempt_number: number;
+  status: string;
+  result_details: string | null;
+  attempted_at: string;
+}
+
+export interface MessageDetail extends Message {
+  attempts: MessageAttempt[];
+}
+
+export interface MessageTxResponse {
+  message: MessageDetail;
+  audio_wav_base64: string | null;
+  rf_gateway_offline: boolean;
+}
+
+export interface AdvisoryTemplate {
+  id: string;
+  title: string;
+  category: string;
+  body: string;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
