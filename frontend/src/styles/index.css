@@ -126,3 +126,27 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* Print only the QR card (OnboardingQrDialog). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 1px solid #000;
+  }
+}
+
+/* Leaflet panes/controls use z-index up to 1000. Isolate each map into its own stacking context
+   so they stay inside the map and never paint over dialogs, sheets, or dropdowns (z-50). */
+.leaflet-container {
+  isolation: isolate;
+}

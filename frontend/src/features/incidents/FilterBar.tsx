@@ -3,50 +3,10 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect, type Option } from "@/components/FilterSelect";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { hasActiveFilters, type IncidentFilters } from "@/features/incidents/filters";
 import type { Barangay, IncidentType } from "@/types/api";
-
-const ALL = "all";
-
-interface Option {
-  value: string;
-  label: string;
-}
-
-function FilterSelect({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  options: Option[];
-  onChange: (v: string) => void;
-}) {
-  const items = [{ value: ALL, label: `All ${label}` }, ...options];
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Select items={items} value={value || ALL} onValueChange={(v) => onChange(!v || v === ALL ? "" : String(v))}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 const STATUS_OPTIONS: Option[] = [
   { value: "open", label: "Open" },

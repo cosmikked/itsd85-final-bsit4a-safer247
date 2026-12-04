@@ -177,3 +177,36 @@ export interface AppSettings {
   hq_longitude: number;
   tx_delay_ms: number;
 }
+
+export interface LocationSnapshot {
+  lat: number;
+  lng: number;
+  barangay_id: number | null;
+  barangay_name: string | null;
+  recorded_at: string;
+}
+
+export interface ResponderFull extends Responder {
+  assigned_barangay_id: number | null;
+  assigned_barangay_name: string | null;
+  onboarded_by_user_id: string | null;
+  latest_location: LocationSnapshot | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ResponderLocationItem {
+  id: number;
+  responder_id: string;
+  lat: number;
+  lng: number;
+  barangay_id: number | null;
+  barangay_name: string | null;
+  recorded_at: string;
+  received_at: string;
+}
+
+export interface QrPayload {
+  qr_text: string;
+  data: { t: string; r: { cs: string; dn: string | null; tm: string } };
+}
