@@ -180,7 +180,7 @@ def test_dashboard_summary_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
     assert body["total_incidents"] >= 15
     assert body["registered_responders"] >= 5
     assert body["rf_gateway_status"] == "offline"
-    assert len(body["by_status"]) == 5
+    assert len(body["by_status"]) == 4  # open / dispatched / resolved / dismissed
     assert len(body["timeline_daily"]) == 14
     assert len(body["recent_incidents"]) == 5
     assert any(item["name"] == "Halapitan" for item in body["by_barangay"])

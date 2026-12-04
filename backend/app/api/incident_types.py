@@ -16,7 +16,6 @@ from app.core.security import require_admin, require_auth
 from app.db.models import IncidentReport, IncidentType, User
 from app.db.session import get_db
 from app.radio.protocol import normalize_incident_type_name
-from app.services.qr_catalog import bump_catalog_version
 
 router = APIRouter(prefix="/api/v1/incident-types", tags=["Incident Types"])
 
@@ -126,7 +125,7 @@ def create_incident_type(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> JSONResponse:
-    """Create a custom 1..24 char incident type and bump `catalog_version` (`Admin`)."""
+    """Create a custom 1..24 char incident type (`Admin`)."""
     # Enforce 1..24 char ASCII RF rules and resolve legacy 3-char aliases (e.g. FRE -> Fire)
     # so creating "FRE" collides cleanly with the existing "Fire" default (`409 Conflict`).
     normalized = normalize_incident_type_name(payload.name)
@@ -154,10 +153,6 @@ def create_incident_type(
         is_active=True,
     )
     db.add(item)
-    # Flush to obtain ID and bump `catalog_version` in the same atomic transaction so
-    # Shared Catalog Sync QRs immediately reflect the new type.
-    db.flush()
-    bump_catalog_version(db)
     db.commit()
     db.refresh(item)
 
@@ -189,20 +184,13 @@ def update_incident_type(
             "Baseline system incident types cannot be deactivated.",
         )
 
-    # Track actual field edits so empty PATCH payloads don't unnecessarily bump QR version.
-    changed = False
     if "description" in payload.model_fields_set:
         item.description = payload.description.strip() if payload.description else None
-        changed = True
     if payload.color_hex is not None:
         item.color_hex = payload.color_hex.upper()
-        changed = True
     if payload.is_active is not None:
         item.is_active = payload.is_active
-        changed = True
 
-    if changed:
-        bump_catalog_version(db)
     db.commit()
     db.refresh(item)
     return IncidentTypeOut.model_validate(item)
@@ -244,6 +232,5 @@ def delete_incident_type(
         )
 
     db.delete(item)
-    bump_catalog_version(db)
     db.commit()
     return Response(status_code=204)

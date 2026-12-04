@@ -501,7 +501,7 @@ def get_responder_onboarding_qr(
     responder = db.get(Responder, responder_id)
     if responder is None:
         raise ApiError(404, "NOT_FOUND", "Responder not found.")
-    return QrPayloadResponse(**build_onboarding_qr_payload(db, responder))
+    return QrPayloadResponse(**build_onboarding_qr_payload(responder))
 
 
 @router.get("/{responder_id}/locations", response_model=ResponderLocationListResponse)

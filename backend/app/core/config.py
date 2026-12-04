@@ -47,7 +47,6 @@ class Settings(BaseSettings):
     # --- RF Gateway & Station Defaults ---
     rf_gateway_url: str = "http://rf-gateway:8100"
     rf_default_txdelay_ms: int = 600
-    rf_default_beacon_interval_sec: int = 300
     hq_latitude: float = 7.9186
     hq_longitude: float = 125.3286
 

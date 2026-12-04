@@ -128,9 +128,9 @@ def test_responders_crud_onboarding_qr_and_rbac() -> None:
         qr_obj = json.loads(qr_text[len("S247:1:") :])
         assert qr_obj["t"] == "onboard"
         assert qr_obj["r"]["cs"] == "UNIT-99"
-        assert qr_obj["r"]["bg"] == "Halapitan"
-        assert qr_obj["rf"]["st"] == "S247"
-        assert len(qr_obj["it"]) >= 5
+        # Identity-only QR: no barangay, radio block, incident types, or version
+        assert set(qr_obj) == {"t", "r"}
+        assert set(qr_obj["r"]) == {"cs", "dn", "tm"}
 
         # Delete responder -> 204
         assert (

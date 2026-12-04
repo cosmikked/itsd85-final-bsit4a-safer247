@@ -3,9 +3,7 @@
 from .gis import resolve_barangay_by_point
 from .qr_catalog import (
     QR_MAGIC_PREFIX,
-    build_catalog_qr_payload,
     build_onboarding_qr_payload,
-    bump_catalog_version,
     get_setting_value,
     read_runtime_settings,
     upsert_setting,
@@ -19,9 +17,7 @@ __all__ = [
     "RfEventBroker",
     "RfIngestSummary",
     "TxDispatchResult",
-    "build_catalog_qr_payload",
     "build_onboarding_qr_payload",
-    "bump_catalog_version",
     "get_setting_value",
     "ingest_ax25_frames",
     "read_runtime_settings",

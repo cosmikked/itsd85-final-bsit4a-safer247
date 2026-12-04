@@ -382,7 +382,7 @@ class IncidentNote(Base):
 
 
 class SystemSetting(Base):
-    """Key-value operational configuration singleton (HQ coords, RF timing, catalog version)."""
+    """Key-value operational configuration singleton (HQ coords, web-side TX delay)."""
 
     __tablename__ = "system_settings"
 

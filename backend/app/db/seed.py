@@ -357,8 +357,6 @@ def _seed_system_settings(session: Session, settings: Settings) -> None:
         "hq_latitude": settings.hq_latitude,
         "hq_longitude": settings.hq_longitude,
         "tx_delay_ms": settings.rf_default_txdelay_ms,
-        "beacon_interval_sec": settings.rf_default_beacon_interval_sec,
-        "catalog_version": 1,
     }
     for key, value in defaults.items():
         if key not in existing_keys:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 
 import pytest
@@ -10,9 +9,8 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.core.rate_limit import login_rate_limiter
-from app.db.session import get_session_factory, reset_db_caches
+from app.db.session import reset_db_caches
 from app.main import create_app
-from app.services.qr_catalog import upsert_setting
 
 
 @pytest.fixture(autouse=True)
@@ -107,12 +105,10 @@ def test_dispatcher_rbac_403_and_read_only_access() -> None:
     )
     assert client.delete("/api/v1/barangays/1", headers=headers).status_code == 403
 
-    # Read-only reference endpoints + Shared Catalog QR are allowed
+    # Read-only reference endpoints are allowed; the catalog QR endpoint no longer exists
     assert client.get("/api/v1/barangays", headers=headers).status_code == 200
     assert client.get("/api/v1/incident-types", headers=headers).status_code == 200
-    qr_resp = client.get("/api/v1/settings/catalog-qr", headers=headers)
-    assert qr_resp.status_code == 200
-    assert qr_resp.json()["qr_text"].startswith("S247:1:")
+    assert client.get("/api/v1/settings/catalog-qr", headers=headers).status_code == 404
 
 
 def test_users_crud_and_self_protection() -> None:
@@ -172,15 +168,11 @@ def test_users_crud_and_self_protection() -> None:
             client.delete(f"/api/v1/users/{created_id}", headers=headers)
 
 
-def test_dynamic_incident_types_and_catalog_qr() -> None:
+def test_incident_types_crud_and_protected_defaults() -> None:
     cfg = get_settings()
     client = _client()
     admin = _login(client, cfg.seed_admin_username, cfg.seed_admin_password)
     headers = {"Authorization": f"Bearer {admin['access_token']}"}
-
-    # Snapshot initial catalog_version so we can restore cleanly after test
-    initial_settings = client.get("/api/v1/settings", headers=headers).json()
-    initial_version = initial_settings["catalog_version"]
 
     # Baseline Fire type must be protected from deactivation and deletion
     types_resp = client.get("/api/v1/incident-types?limit=50", headers=headers)
@@ -235,16 +227,11 @@ def test_dynamic_incident_types_and_catalog_qr() -> None:
             == 422
         )
 
-        # Catalog Sync QR reflects bumped version, fixed S247, and Earthquake entry
-        qr_resp = client.get("/api/v1/settings/catalog-qr", headers=headers)
-        assert qr_resp.status_code == 200
-        qr_body = qr_resp.json()
-        assert qr_body["catalog_version"] == initial_version + 1
-        assert qr_body["qr_text"].startswith("S247:1:")
-        parsed_qr = json.loads(qr_body["qr_text"][len("S247:1:") :])
-        assert parsed_qr["t"] == "catalog"
-        assert parsed_qr["rf"]["st"] == "S247"
-        assert any(item["n"] == "Earthquake" and item["a"] == 1 for item in parsed_qr["it"])
+        # Settings no longer expose any catalog version
+        settings_body = client.get("/api/v1/settings", headers=headers).json()
+        assert "catalog_version" not in settings_body
+        assert "beacon_interval_sec" not in settings_body
+        assert settings_body["rf_network_source"] == "S247"
 
         # Hard-delete unused custom type -> 204
         assert (
@@ -257,9 +244,6 @@ def test_dynamic_incident_types_and_catalog_qr() -> None:
     finally:
         if created_type_id is not None:
             client.delete(f"/api/v1/incident-types/{created_type_id}", headers=headers)
-        with get_session_factory()() as db:
-            upsert_setting(db, "catalog_version", initial_version)
-            db.commit()
 
 
 def test_barangays_list_and_halapitan_geometry() -> None:
