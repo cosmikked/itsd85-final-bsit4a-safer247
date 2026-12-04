@@ -103,3 +103,61 @@ export interface Barangay {
   id: number;
   name: string;
 }
+
+export interface IncidentNote {
+  id: string;
+  incident_report_id: string;
+  user_id: string | null;
+  author_username: string | null;
+  author_full_name: string | null;
+  note: string;
+  created_at: string;
+}
+
+export interface IncidentDetail extends IncidentReport {
+  notes: IncidentNote[];
+}
+
+export interface NearestResponder {
+  responder_id: string;
+  call_sign: string;
+  display_name: string | null;
+  team_type: string;
+  is_registered: boolean;
+  /** Another unresolved incident this unit is already dispatched to. */
+  busy_report_code: string | null;
+  distance_meters: number;
+  distance_km: number;
+  lat: number;
+  lng: number;
+  barangay_name: string | null;
+  recorded_at: string;
+}
+
+export interface NearestRespondersResponse {
+  data: NearestResponder[];
+  incident_has_location: boolean;
+}
+
+export interface DispatchResponse {
+  incident: IncidentDetail;
+  dispatch_message: {
+    id: string;
+    body: string;
+    raw_tnc2: string | null;
+    transmission_status: string;
+    sent_at: string | null;
+  } | null;
+  audio_wav_base64: string | null;
+  rf_gateway_offline: boolean;
+}
+
+export interface Responder {
+  id: string;
+  call_sign: string;
+  display_name: string | null;
+  team_type: string;
+  is_registered: boolean;
+  is_active: boolean;
+  last_seen_at: string | null;
+}
