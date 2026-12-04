@@ -41,8 +41,9 @@ Do **not** invent or re-introduce features excluded from [PRD.md](./PRD.md):
 - **NO** `viewer` role and **NO** public (no-login) map.
 - **NO** `rf_telemetry_logs` table or T4 traceability logging.
 - **NO** overdue/stale responder beacon alert engine.
-- **Protect the 5 baseline `is_system = true` RF Incident Types (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`) from deletion/deactivation.** Admin may Create/Edit/Soft-Deactivate custom 1–24 char immutable names (hard-delete allowed ONLY on unused `is_system = false` types; **NO** `name` mutation), distributed offline via the Shared Catalog Sync QR (`S247:1`), with no-drop RF decoding (including legacy 3-char RX aliases) and never auto-adding unlisted RF type names to `incident_types`.
-- **NO** new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and **NO** mobile HTTP/online sync or Roster Sync QR in `v1.0` (mobile onboarding & catalog sync stay 100% offline via Personal Onboarding QR + Shared Catalog Sync QR; AX.25 source stays fixed to `S247`).
+- **Protect the 5 baseline `is_system = true` RF Incident Types (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`) from deletion/deactivation.** Admin may Create/Edit/Soft-Deactivate custom 1–24 char immutable names (hard-delete allowed ONLY on unused `is_system = false` types; **NO** `name` mutation). Mobile ships the 5 fixed baseline types + `Other` (free text); incoming type names are matched case-insensitively against `incident_types.name` (plus legacy 3-char RX aliases), with no-drop RF decoding, and unmatched names are flagged `Unlisted: <name>` without ever being auto-added to `incident_types`.
+- **NO** new RF wire tags (`[CFG]`, `[DSP]`, `[ACK]`, `[ID]`) and **NO** mobile HTTP/online sync, Roster Sync QR, or Shared Catalog Sync QR / `catalog_version` in `v1.0` (mobile onboarding stays 100% offline via the identity-only Personal Onboarding QR; AX.25 source stays fixed to `S247`).
+- **NO** `verified` incident status (`open → dispatched → resolved | dismissed`), **NO** multi-responder assignment, **NO** `Inactive Responder` badge, **NO** XLSX export, **NO** photo attachments, and **NO** barangay create/delete or polygon editing (see PRD §2.2 and §4.0).
 
 ---
 

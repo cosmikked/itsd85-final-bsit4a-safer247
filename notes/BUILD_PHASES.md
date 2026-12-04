@@ -6,6 +6,32 @@
 
 ---
 
+## Simplification Backlog (PRD revision 2026-12-05)
+
+The PRD was simplified to the core loop **Report → Assign → Track → Close** (see [PRD.md](../PRD.md) §4.0 and [FLOWS.md](./FLOWS.md)). Phases 0–3 were built against the earlier spec, so the items below must be reconciled **before** the Phase 3 routers are checked off and before `openapi.yaml` is exported. The Phase 3–4 descriptions further down are updated to the new spec; Phase 1–2 text is kept as the historical record. Each item is its own increment (teach-back + developer-run commands per `AGENTS.md`).
+
+### Backend / DB
+- [ ] **S1 — Alembic migration `0002`:** drop `verified` from the `incident_reports.status` CHECK (migrate existing `verified` rows → `open`), drop `verified_at`; update `models.py`, `seed.py` sample data, and the status enums/schemas.
+- [ ] **S2 — Remove catalog sync:** delete `GET /settings/catalog-qr`, `catalog_version` writes/bumps, and the `catalog_version`/`beacon_interval_sec` seed keys; trim `system_settings` to `hq_latitude`, `hq_longitude`, `tx_delay_ms`.
+- [ ] **S3 — Identity-only onboarding QR:** `GET /responders/{id}/onboarding-qr` returns `S247:1:{"t":"onboard","r":{"cs","dn","tm"}}` only (`backend/app/api/responders.py`).
+- [ ] **S4 — RX type matching:** case-insensitive match against `incident_types.name` in `backend/app/services/rf_rx.py`; unmatched → `Unlisted: <name>` flag. Remove the `Inactive Responder` flag (packets still saved).
+- [ ] **S5 — Dispatch/reassign:** dispatch sets `dispatched` immediately; allow reassign while `dispatched` with auto-note `Reassigned A → B`; nearest-responders adds `busy_report_code`.
+- [ ] **S6 — Barangays:** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
+- [ ] **S7 — Tests:** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.
+
+### Mobile (`../mobile/`, wire-compatible; no new tags)
+- [ ] **M1** — Accept any 1–24 char `<TYPE_NAME>` on RX (currently dropped at `aprs-core/.../AprsRx.kt:97`); keep legacy aliases; unknown names show a neutral grey badge.
+- [ ] **M2** — Onboarding: scan `S247:1` QR + hidden "Enter call sign manually" fallback; remove hardcoded `Alpha-1` / `RPT-4A9K2M`.
+- [ ] **M3** — New Report: 6 tiles (5 baseline + `Other` free text); no photo/SSTV UI.
+- [ ] **M4** — Dispatch card + 1-tap ACK; label `S247` as "Command Center".
+- [ ] **M5** — Beacon screen (prototype S10): one-shot + repeat every 5 min for 15/30/60 min; keep listening between beacons.
+- [ ] **M6** — Retransmit on own sent messages/reports.
+
+### Docs
+- [x] PRD.md revised; AGENTS.md §3 aligned; `notes/FLOWS.md` added.
+
+---
+
 ## Phase 0 — Project Scaffolding & Asset Import
 **Goal:** Establish a clean, ITSD 85-compliant repo root inside `itsd85/` without touching `../radio-web/` or `../web/`.
 
@@ -62,12 +88,12 @@
 - [ ] **API Routers (`/api/v1/*`):**
   - `auth`: `POST /login`, `POST /refresh`, `GET /me`.
   - `dashboard`: `GET /summary` (KPIs, timelines, type/barangay distributions, RF gateway health).
-  - `incident-reports`: Full CRUD (`POST` returns `201 + Location`, `DELETE` is `admin`-only returning `204`), PostGIS `ST_Contains` auto-barangay, `POST /{id}/dispatch` (assign responder + `dispatched` + optional APRS Quick Message WAV), `GET /{id}/nearest-responders` (PostGIS `ST_Distance`), `GET/POST /{id}/notes`.
-  - `responders`: Admin CRUD (`POST`/`PATCH`/`DELETE`; normalizes `call_sign` UPPERCASE trimmed & keeps it immutable on `PATCH`), `GET /{id}/onboarding-qr` (`admin`, `S247:1` `t: "onboard"`), read-only for `dispatcher`, `GET /{id}/locations`, `GET /tracking`.
+  - `incident-reports`: Full CRUD (`POST` returns `201 + Location`, `DELETE` is `admin`-only returning `204`), statuses `open`/`dispatched`/`resolved`/`dismissed`, PostGIS `ST_Contains` auto-barangay, `POST /{id}/dispatch` (assign or reassign one responder + `dispatched` immediately + optional APRS `DISPATCH` Quick Message WAV), `GET /{id}/nearest-responders` (PostGIS `ST_Distance` + `busy_report_code`), `GET/POST /{id}/notes`.
+  - `responders`: Admin CRUD (`POST`/`PATCH`/`DELETE`; normalizes `call_sign` UPPERCASE trimmed & keeps it immutable on `PATCH`), `GET /{id}/onboarding-qr` (`admin`, identity-only `S247:1` `t: "onboard"`), read-only for `dispatcher`, `GET /{id}/locations`, `GET /tracking`.
   - `messages`: `GET` paginated/filtered, `GET /{id}`, `POST` (modulates AFSK WAV via `rf-gateway`, gracefully queues if `rf-gateway` is offline per `T3`), `POST /{id}/resend`.
   - `advisory-templates`: Full CRUD (`DELETE` is `admin`-only).
-  - `rf`: `GET /status`, `POST /audio-ingest` (forwards PCM/WAV to `rf-gateway`, enforces fixed `S247` AX.25 source filter, normalizes call sign UPPERCASE, auto-creates `is_registered=false` responder for unknown call signs, flags `is_active=false` responders without dropping, preserves unlisted incident type names via `raw_incident_type_name` without polluting `incident_types`, deduplicates `[IR]` by `(responder_id, report_code)` and `[QM]`/`[BCN]` echoes within ~15 s, auto-appends Operational Notes on `ACK <RPT_CODE>` quick messages, resolves barangay, persists, broadcasts SSE event), `GET /events` (SSE).
-  - `admin` & reference: `users` (Admin full CRUD), `barangays` (Read auth / Admin CRUD), `incident-types` (Read auth; Admin `POST`/`PATCH` custom 1–24 char immutable names, `is_system` protected, `DELETE` allowed only on unused custom types [`409` used / `422` `is_system`], writes bump `catalog_version`), `settings` (Read auth / Admin `PATCH` bumping `catalog_version` on radio timing changes; AX.25 source fixed to `S247`; `GET /settings/catalog-qr` for Shared Catalog Sync QR `S247:1` `t: "catalog"`).
+  - `rf`: `GET /status`, `POST /audio-ingest` (forwards PCM/WAV to `rf-gateway`, enforces fixed `S247` AX.25 source filter, normalizes call sign UPPERCASE, auto-creates `is_registered=false` responder for unknown call signs, persists packets from `is_active=false` responders normally (no badge), matches incident type names case-insensitively and preserves unlisted names via `raw_incident_type_name` without polluting `incident_types`, deduplicates `[IR]` by `(responder_id, report_code)` and `[QM]`/`[BCN]` echoes within ~15 s, auto-appends Operational Notes on `ACK <RPT_CODE>` quick messages, resolves barangay, persists, broadcasts SSE event), `GET /events` (SSE).
+  - `admin` & reference: `users` (Admin full CRUD), `barangays` (Read auth / Admin `PATCH` `name`/`area_km2` only), `incident-types` (Read auth; Admin `POST`/`PATCH` custom 1–24 char immutable names, `is_system` protected, `DELETE` allowed only on unused custom types [`409` used / `422` `is_system`]), `settings` (Read auth / Admin `PATCH` HQ coordinates + `tx_delay_ms`; AX.25 source fixed to `S247`).
 - [ ] Export complete OpenAPI 3 spec to `docs/03-api/openapi.yaml` (`B7`).
 
 **Exit Gate:** Every endpoint works in `/api/docs`, follows Section 6 status codes & JSON envelopes, enforces `admin` vs `dispatcher` (`403`), and gracefully handles `rf-gateway` downtime.
@@ -83,16 +109,16 @@
   - **Always-On Acoustic Mic Bridge** in the global Top Header (`getUserMedia` at `48 kHz` with EC/NS/AGC disabled → streams/chunks to `POST /api/v1/rf/audio-ingest`, live green `RF Listening` indicator + audio meter, auto-mutes during outgoing TX speaker playback + `500 ms` tail, red `RF Gateway Offline` T3 fallback banner) + SSE live refresh listener.
 - [ ] **11 Responsive Screens:**
   1. `/login` — Login form with client validation & clear `401`/`429` error messages.
-  2. `/` — Operations Dashboard (KPIs, frequency & barangay charts, recent incidents).
+  2. `/` — Operations Dashboard (KPI cards, one incidents-over-time chart, type breakdown, recent incidents).
   3. `/messaging` — Broadcast feed, `175`-char composer, Advisory Template picker, HQ/Pin GPS selector, TX audio player, Resend/Retransmit.
   4. `/map` — Leaflet OpenStreetMap + 24 San Fernando barangay polygons (Incident Markers, Live Responder Tracking & Beacon Trails, Barangay Polygon Heatmap).
-  5. `/incidents` — Server-paginated/filtered/sorted table + **CSV, XLSX, and PDF** export + Admin Delete.
-  6. `/incidents/:id` — Unverified-RF badge (`T6`), Unregistered/Inactive Responder & `Unlisted Type` warning badges (reclassify / Admin promote-type), mini-map, PostGIS Nearest Active Responders (`is_active = true`), Simple Dispatch (with APRS Quick Message checkbox), status controls (including **Dismiss** for false alarms), Operational Notes timeline (including RF `ACK` auto-notes).
+  5. `/incidents` — Server-paginated/filtered/sorted table + **CSV and PDF** export + Admin Delete.
+  6. `/incidents/:id` — Unverified-RF badge (`T6`), `Unregistered Call Sign` & `Unlisted: <name>` warning badges (reclassify / Admin promote-type), mini-map, PostGIS Nearest Active Responders (`is_active = true`, busy ones labelled `On <RPT_CODE>`), Dispatch/Reassign (with "Also send dispatch over radio" checkbox, default on), **Resolve** and **Dismiss** controls, Operational Notes timeline (including RF `ACK` and reassign auto-notes).
   7. `/incidents/new` & `/incidents/:id/edit` — Validated form (active Incident Types) + Leaflet pin picker + auto barangay preview.
-  8. `/responders` & `/responders/:id` — Directory with **`Unregistered Call Sign`** & **`Inactive Responder`** warning badges + beacon trail history; Admin-only `+ Onboard Responder`, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete.
+  8. `/responders` & `/responders/:id` — Directory with **`Unregistered Call Sign`** badges, an `Inactive` status chip + beacon trail history; Admin-only `+ Onboard Responder`, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete.
   9. `/templates` — Advisory Templates CRUD (`≤ 175`-char counter, Admin-only Delete).
   10. `/rf-gateway` — Live `rf-gateway` status & fallback panel (`T3`), mic diagnostics, and WAV file test uploader.
-  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, Barangays GeoJSON CRUD, Dynamic Incident Types (`is_system` protected + custom 1–24 char names, delete-unused / soft-deactivate) with printable **Shared Catalog Sync QR** modal, and HQ/Radio settings (fixed `S247` network ID); Dispatcher sees profile info + read-only **Shared Catalog Sync QR** in `/settings`.
+  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, read-only Barangays with map preview (edit name/area), web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused / soft-deactivate), and HQ settings (fixed `S247` network ID); Dispatcher sees profile info in `/settings`.
 
 **Exit Gate:** Zero console errors, all 11 screens usable at `360 px` width and desktop, role-gated menus/buttons verified for both `admin` and `dispatcher`, and live acoustic audio TX/RX + SSE updates working end-to-end.
 
