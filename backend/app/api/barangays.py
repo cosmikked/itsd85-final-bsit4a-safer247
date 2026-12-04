@@ -1,4 +1,8 @@
-"""San Fernando Barangay GIS Reference endpoints (`/api/v1/barangays/*`) (B2, D2)."""
+"""San Fernando Barangay GIS reference endpoints (`/api/v1/barangays/*`) (B2, D2).
+
+The 24 official PSGC polygons are seeded reference data: read-only for everyone, with the
+admin allowed to correct only `name` and `area_km2` (no create, delete, or polygon edits).
+"""
 
 from __future__ import annotations
 
@@ -6,11 +10,10 @@ import json
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Query
 from geoalchemy2 import Geometry
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import cast, func, or_, select, text
+from sqlalchemy import cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -42,38 +45,14 @@ class BarangayListResponse(BaseModel):
     meta: dict[str, int]
 
 
-class BarangayCreateRequest(BaseModel):
-    """Payload to create a barangay with a GeoJSON Polygon/MultiPolygon."""
-
-    name: str = Field(min_length=1, max_length=120)
-    psgc_code: str | None = Field(default=None, max_length=32)
-    area_km2: float | None = Field(default=None, gt=0)
-    geometry: dict[str, Any]
-
-
 class BarangayUpdateRequest(BaseModel):
-    """Partial update payload for a barangay."""
+    """Partial update payload: only `name` and `area_km2` are editable."""
 
+    # `extra="forbid"` rejects attempts to change `psgc_code` or the boundary polygon (`422`).
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    psgc_code: str | None = Field(default=None, max_length=32)
     area_km2: float | None = Field(default=None, gt=0)
-    geometry: dict[str, Any] | None = None
-
-
-def _validate_geojson_polygon(geometry: dict[str, Any]) -> str:
-    # Accept standard Polygon or MultiPolygon GeoJSON; PostGIS upgrades Polygon via ST_Multi.
-    geom_type = geometry.get("type")
-    coords = geometry.get("coordinates")
-    if geom_type not in ("Polygon", "MultiPolygon") or not isinstance(coords, list) or not coords:
-        raise ApiError(
-            422,
-            "VALIDATION_ERROR",
-            "Geometry must be a valid GeoJSON Polygon or MultiPolygon.",
-            details=[{"field": "geometry", "message": "Invalid GeoJSON polygon structure."}],
-        )
-    return json.dumps(geometry)
 
 
 def _fetch_barangay_out(db: Session, barangay_id: int, include_geometry: bool) -> BarangayOut:
@@ -182,79 +161,12 @@ def get_barangay(
     return _fetch_barangay_out(db, barangay_id, include_geometry=True)
 
 
-def _ensure_unique_barangay(
-    db: Session,
-    name: str | None,
-    psgc_code: str | None,
-    exclude_id: int | None = None,
-) -> None:
-    if name is not None:
-        stmt = select(Barangay).where(func.lower(Barangay.name) == name.lower())
-        if exclude_id is not None:
-            stmt = stmt.where(Barangay.id != exclude_id)
-        if db.scalar(stmt) is not None:
-            raise ApiError(409, "CONFLICT", f"Barangay '{name}' already exists.")
-    if psgc_code is not None:
-        stmt = select(Barangay).where(Barangay.psgc_code == psgc_code)
-        if exclude_id is not None:
-            stmt = stmt.where(Barangay.id != exclude_id)
-        if db.scalar(stmt) is not None:
-            raise ApiError(409, "CONFLICT", f"PSGC code '{psgc_code}' already exists.")
-
-
-@router.post("", response_model=BarangayOut, status_code=201)
-def create_barangay(
-    payload: BarangayCreateRequest,
-    _admin: Annotated[User, Depends(require_admin)],
-    db: Annotated[Session, Depends(get_db)],
-) -> JSONResponse:
-    """Create a new barangay polygon (`201 Created` + `Location`, Admin-only)."""
-    name = payload.name.strip()
-    psgc_code = payload.psgc_code.strip() if payload.psgc_code and payload.psgc_code.strip() else None
-    if not name:
-        raise ApiError(422, "VALIDATION_ERROR", "Barangay name cannot be blank.")
-
-    _ensure_unique_barangay(db, name=name, psgc_code=psgc_code)
-    geojson_str = _validate_geojson_polygon(payload.geometry)
-
-    # Compute area_km2 from WGS84 geography meters squared when the caller omits it.
-    area_expr = (
-        ":area_km2"
-        if payload.area_km2 is not None
-        else "round((ST_Area(ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326)"
-        "::geography) / 1000000.0)::numeric, 2)::double precision"
+def _ensure_unique_name(db: Session, name: str, exclude_id: int) -> None:
+    stmt = select(Barangay).where(
+        func.lower(Barangay.name) == name.lower(), Barangay.id != exclude_id
     )
-    # Use PostGIS directly to normalize Polygon -> MultiPolygon and derive the centroid.
-    sql = text(
-        f"""
-        INSERT INTO barangays (psgc_code, name, area_km2, boundary, centroid)
-        VALUES (
-            :psgc_code,
-            :name,
-            {area_expr},
-            ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326),
-            ST_Centroid(ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326))::geography
-        )
-        RETURNING id
-        """
-    )
-    params: dict[str, Any] = {"psgc_code": psgc_code, "name": name, "geojson": geojson_str}
-    if payload.area_km2 is not None:
-        params["area_km2"] = payload.area_km2
-
-    try:
-        new_id = int(db.execute(sql, params).scalar_one())
-        db.commit()
-    except Exception as exc:
-        db.rollback()
-        raise ApiError(422, "VALIDATION_ERROR", "Invalid GeoJSON polygon geometry.") from exc
-
-    out = _fetch_barangay_out(db, new_id, include_geometry=True)
-    return JSONResponse(
-        status_code=201,
-        content=out.model_dump(mode="json"),
-        headers={"Location": f"/api/v1/barangays/{new_id}"},
-    )
+    if db.scalar(stmt) is not None:
+        raise ApiError(409, "CONFLICT", f"Barangay '{name}' already exists.")
 
 
 @router.patch("/{barangay_id}", response_model=BarangayOut)
@@ -264,66 +176,19 @@ def update_barangay(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> BarangayOut:
-    """Update a barangay's metadata or boundary polygon (Admin-only)."""
+    """Correct a barangay's `name` or `area_km2` (Admin-only; boundary and PSGC are fixed)."""
     barangay = db.get(Barangay, barangay_id)
     if barangay is None:
         raise ApiError(404, "NOT_FOUND", "Barangay not found.")
 
-    new_name = payload.name.strip() if payload.name is not None else None
-    if new_name is not None and not new_name:
-        raise ApiError(422, "VALIDATION_ERROR", "Barangay name cannot be blank.")
-    new_psgc = (
-        payload.psgc_code.strip() if payload.psgc_code and payload.psgc_code.strip() else None
-    )
-    _ensure_unique_barangay(
-        db,
-        name=new_name,
-        psgc_code=new_psgc if "psgc_code" in payload.model_fields_set else None,
-        exclude_id=barangay_id,
-    )
-
-    if new_name is not None:
+    if payload.name is not None:
+        new_name = payload.name.strip()
+        if not new_name:
+            raise ApiError(422, "VALIDATION_ERROR", "Barangay name cannot be blank.")
+        _ensure_unique_name(db, new_name, exclude_id=barangay_id)
         barangay.name = new_name
-    if "psgc_code" in payload.model_fields_set:
-        barangay.psgc_code = new_psgc
     if payload.area_km2 is not None:
         barangay.area_km2 = payload.area_km2
-    db.flush()
-
-    if payload.geometry is not None:
-        geojson_str = _validate_geojson_polygon(payload.geometry)
-        try:
-            db.execute(
-                text(
-                    """
-                    UPDATE barangays
-                    SET boundary = ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326),
-                        centroid = ST_Centroid(
-                            ST_SetSRID(ST_Multi(ST_GeomFromGeoJSON(:geojson)), 4326)
-                        )::geography
-                    WHERE id = :barangay_id
-                    """
-                ),
-                {"geojson": geojson_str, "barangay_id": barangay_id},
-            )
-        except Exception as exc:
-            db.rollback()
-            raise ApiError(422, "VALIDATION_ERROR", "Invalid GeoJSON polygon geometry.") from exc
 
     db.commit()
     return _fetch_barangay_out(db, barangay_id, include_geometry=True)
-
-
-@router.delete("/{barangay_id}", status_code=204)
-def delete_barangay(
-    barangay_id: int,
-    _admin: Annotated[User, Depends(require_admin)],
-    db: Annotated[Session, Depends(get_db)],
-) -> Response:
-    """Delete a barangay record (`204 No Content`, Admin-only)."""
-    barangay = db.get(Barangay, barangay_id)
-    if barangay is None:
-        raise ApiError(404, "NOT_FOUND", "Barangay not found.")
-    db.delete(barangay)
-    db.commit()
-    return Response(status_code=204)

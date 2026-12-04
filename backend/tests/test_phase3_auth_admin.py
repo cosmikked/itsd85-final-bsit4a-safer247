@@ -103,7 +103,10 @@ def test_dispatcher_rbac_403_and_read_only_access() -> None:
         ).status_code
         == 403
     )
-    assert client.delete("/api/v1/barangays/1", headers=headers).status_code == 403
+    assert (
+        client.patch("/api/v1/barangays/1", headers=headers, json={"area_km2": 1.0}).status_code
+        == 403
+    )
 
     # Read-only reference endpoints are allowed; the catalog QR endpoint no longer exists
     assert client.get("/api/v1/barangays", headers=headers).status_code == 200
@@ -263,3 +266,38 @@ def test_barangays_list_and_halapitan_geometry() -> None:
     assert halapitan["geometry"]["type"] in ("Polygon", "MultiPolygon")
     assert 7.0 < halapitan["centroid_lat"] < 9.0
     assert 124.0 < halapitan["centroid_lng"] < 126.0
+
+
+def test_barangay_admin_can_only_edit_name_and_area() -> None:
+    cfg = get_settings()
+    client = _client()
+    admin = _login(client, cfg.seed_admin_username, cfg.seed_admin_password)
+    headers = {"Authorization": f"Bearer {admin['access_token']}"}
+
+    listing = client.get("/api/v1/barangays?q=Halapitan", headers=headers).json()["data"]
+    halapitan = next(b for b in listing if b["name"] == "Halapitan")
+    url = f"/api/v1/barangays/{halapitan['id']}"
+    original_area = halapitan["area_km2"]
+
+    try:
+        # Area correction works and returns the full record (boundary untouched)
+        patched = client.patch(url, headers=headers, json={"area_km2": 12.34})
+        assert patched.status_code == 200
+        assert patched.json()["area_km2"] == 12.34
+        assert patched.json()["geometry"]["type"] in ("Polygon", "MultiPolygon")
+
+        # Name clash with another seeded barangay -> 409
+        clash = client.patch(url, headers=headers, json={"name": "Namnam"})
+        assert clash.status_code == 409
+
+        # Polygon and PSGC code are fixed reference data -> 422
+        polygon_edit = {"geometry": {"type": "Polygon", "coordinates": []}}
+        for forbidden in (polygon_edit, {"psgc_code": "X"}):
+            assert client.patch(url, headers=headers, json=forbidden).status_code == 422
+
+        # No create / delete endpoints any more -> 405 Method Not Allowed
+        assert client.post("/api/v1/barangays", headers=headers, json={}).status_code == 405
+        assert client.delete(url, headers=headers).status_code == 405
+    finally:
+        # Restore the seeded area so repeated runs stay clean
+        client.patch(url, headers=headers, json={"area_km2": original_area or 1.0})

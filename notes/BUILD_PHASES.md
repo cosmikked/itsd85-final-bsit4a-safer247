@@ -15,8 +15,8 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [x] **S2 — Remove catalog sync (+ S3 identity-only onboarding QR, migration `0003`):** delete `GET /settings/catalog-qr`, `catalog_version` writes/bumps, and the `catalog_version`/`beacon_interval_sec` seed keys; trim `system_settings` to `hq_latitude`, `hq_longitude`, `tx_delay_ms`.
 - [x] **S3 — Identity-only onboarding QR (done together with S2):** `GET /responders/{id}/onboarding-qr` returns `S247:1:{"t":"onboard","r":{"cs","dn","tm"}}` only (`backend/app/api/responders.py`).
 - [x] **S4 — RX type matching:** case-insensitive match against `incident_types.name` in `backend/app/services/rf_rx.py` (already existed); unmatched → `Unlisted: <name>` flag. Removed the `Inactive Responder` flag (packets still saved). Also dropped incident-type soft-deactivation (delete-unused only; `is_active` column kept, unused).
-- [ ] **S5 — Dispatch/reassign:** dispatch sets `dispatched` immediately; allow reassign while `dispatched` with auto-note `Reassigned A → B`; nearest-responders adds `busy_report_code`.
-- [ ] **S6 — Barangays:** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
+- [x] **S5 — Dispatch/reassign:** dispatch sets `dispatched` immediately; allow reassign while `dispatched` with auto-note `Reassigned A → B`; nearest-responders adds `busy_report_code`.
+- [ ] **S6 — Barangays (code written, awaiting your test run):** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
 - [ ] **S7 — Tests:** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.
 
 ### Mobile (`../mobile/`, wire-compatible; no new tags)
