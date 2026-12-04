@@ -16,8 +16,8 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [x] **S3 — Identity-only onboarding QR (done together with S2):** `GET /responders/{id}/onboarding-qr` returns `S247:1:{"t":"onboard","r":{"cs","dn","tm"}}` only (`backend/app/api/responders.py`).
 - [x] **S4 — RX type matching:** case-insensitive match against `incident_types.name` in `backend/app/services/rf_rx.py` (already existed); unmatched → `Unlisted: <name>` flag. Removed the `Inactive Responder` flag (packets still saved). Also dropped incident-type soft-deactivation (delete-unused only; `is_active` column kept, unused).
 - [x] **S5 — Dispatch/reassign:** dispatch sets `dispatched` immediately; allow reassign while `dispatched` with auto-note `Reassigned A → B`; nearest-responders adds `busy_report_code`.
-- [ ] **S6 — Barangays (code written, awaiting your test run):** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
-- [ ] **S7 — Tests:** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.
+- [x] **S6 — Barangays:** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
+- [x] **S7 — Tests (backend coverage 81%):** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.
 
 ### Mobile (`../mobile/`, wire-compatible; no new tags)
 - [ ] **M1** — Accept any 1–24 char `<TYPE_NAME>` on RX (currently dropped at `aprs-core/.../AprsRx.kt:97`); keep legacy aliases; unknown names show a neutral grey badge.
@@ -85,7 +85,7 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
   - Shared pagination/filter/sort helper returning `{ "data": [...], "meta": { "page", "limit", "total", "total_pages" } }` (`B6`).
   - Structured request/error logging middleware redacting `Authorization`, tokens, and passwords (`B9`).
   - Strict CORS allowlist, `GET /api/health` (`status`, `version: APP_VERSION`, `database`, `rf_gateway`) (`B8`), and OpenAPI 3 at `/api/docs` (`B7`).
-- [ ] **API Routers (`/api/v1/*`):**
+- [x] **API Routers (`/api/v1/*`):**
   - `auth`: `POST /login`, `POST /refresh`, `GET /me`.
   - `dashboard`: `GET /summary` (KPIs, timelines, type/barangay distributions, RF gateway health).
   - `incident-reports`: Full CRUD (`POST` returns `201 + Location`, `DELETE` is `admin`-only returning `204`), statuses `open`/`dispatched`/`resolved`/`dismissed`, PostGIS `ST_Contains` auto-barangay, `POST /{id}/dispatch` (assign or reassign one responder + `dispatched` immediately + optional APRS `DISPATCH` Quick Message WAV), `GET /{id}/nearest-responders` (PostGIS `ST_Distance` + `busy_report_code`), `GET/POST /{id}/notes`.

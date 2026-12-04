@@ -142,10 +142,9 @@ Table incident_reports {
   location "geography(Point, 4326)" [note: 'Nullable for :ALL no-GPS fallback']
   location_description text
   details text [not null]
-  status text [not null, default: 'open', note: "CHECK IN ('open','verified','dispatched','resolved','dismissed')"]
+  status text [not null, default: 'open', note: "CHECK IN ('open','dispatched','resolved','dismissed')"]
   source text [not null, note: "CHECK IN ('rf_aprs', 'manual')"]
   reported_at timestamptz [not null]
-  verified_at timestamptz
   dispatched_at timestamptz
   resolved_at timestamptz
   dismissed_at timestamptz
@@ -178,7 +177,7 @@ Table incident_notes {
 }
 
 Table system_settings {
-  key text [pk, note: 'hq_latitude, hq_longitude, tx_delay_ms, beacon_interval_sec, catalog_version']
+  key text [pk, note: 'hq_latitude, hq_longitude, tx_delay_ms']
   value jsonb [not null]
 
   Note: 'Key-value operational config singleton (AX.25 protocol source is fixed to S247 in code).'

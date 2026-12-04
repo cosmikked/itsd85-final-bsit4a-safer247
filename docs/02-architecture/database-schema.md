@@ -11,11 +11,11 @@
 
 | Group | Tables | Purpose |
 | --- | --- | --- |
-| **Access & Config** | `users`, `system_settings` | Command Center web accounts (`admin`/`dispatcher`) and HQ/radio/catalog configuration. |
+| **Access & Config** | `users`, `system_settings` | Command Center web accounts (`admin`/`dispatcher`) and HQ configuration (coordinates, web-side TX delay). |
 | **GIS & Reference** | `barangays`, `incident_types`, `advisory_templates` | 24 official San Fernando barangay polygons, dynamic incident categories, and reusable APRS broadcast templates. |
 | **Field Responders** | `responders`, `responder_locations` | Onboarded & RF-discovered field units plus their timestamped `[BCN]` GPS breadcrumb trails. |
 | **RF Messaging** | `messages`, `message_transmission_attempts` | Two-way incoming/outgoing APRS packets (`[BCN]`, `[QM]`, `[IR]`) and outgoing audio TX/resend attempt logs. |
-| **Incident Operations** | `incident_reports`, `incident_notes` | RF and manual emergency reports (`open → verified → dispatched → resolved` \| `dismissed`) and operational timeline notes. |
+| **Incident Operations** | `incident_reports`, `incident_notes` | RF and manual emergency reports (`open → dispatched → resolved` \| `dismissed`) and operational timeline notes. |
 
 ---
 
@@ -61,11 +61,11 @@
 ---
 
 ### 3. `incident_types`
-- **What it stores:** Official emergency categories used on the Web App and distributed offline to mobile phones via the `S247:1` Onboarding & Shared Catalog Sync QRs.
+- **What it stores:** Emergency categories used on the Web App. Mobile ships the same 5 baseline types plus a free-text `Other`; custom types are web-side only and are never synced to phones.
 - **When it is used:**
   - Seeded with the 5 baseline `is_system = true` defaults (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`).
   - Matched case-insensitively on incoming `[IR|<SENDER>|<TYPE_NAME>|<RPT_ID>]` RF packets (including legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases).
-  - Admin creates/edits/soft-deactivates custom types (or hard-deletes unused custom types) via `/api/v1/incident-types`; every write increments `system_settings.catalog_version`.
+  - Admin creates custom types, edits their description/color, or deletes unused custom types via `/api/v1/incident-types` (`409` if a report uses the type).
 
 | Column | Type | Constraints | Purpose |
 | --- | --- | --- | --- |
@@ -73,8 +73,8 @@
 | `name` | `TEXT` | `NOT NULL`, `UNIQUE` | 1–24 printable ASCII chars (no `\|`, `[`, `]`), **immutable once created**; travels directly on the RF wire. |
 | `description` | `TEXT` | `NULL` | Operational guidance/description for dispatchers. |
 | `color_hex` | `TEXT` | `NOT NULL` | Badge/marker color (e.g., `#DC2626` red for Fire). |
-| `is_system` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | `true` for the 5 baseline defaults — protects them from deletion or deactivation (`422`). |
-| `is_active` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | `false` hides a retired custom type from pickers while preserving historical reports. |
+| `is_system` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | `true` for the 5 baseline defaults — protects them from deletion (`422`). |
+| `is_active` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | **Unused** (kept in the schema; types are deleted rather than deactivated). |
 
 ---
 
@@ -82,7 +82,7 @@
 - **What it stores:** Registry of field responder units (firefighters, medics, rescue teams) identified by their RF call sign.
 - **When it is used:**
   - Admin onboards responders (`POST /api/v1/responders`) and generates their printable **Personal Onboarding QR** (`GET /api/v1/responders/{id}/onboarding-qr`).
-  - Incoming `S247` RF packets (`[BCN]`, `[QM]`, `[IR]`) match `call_sign` (UPPERCASE trimmed): unknown call signs auto-insert with `is_registered = false` (**Unregistered Call Sign** badge); deactivated units (`is_active = false`) still ingest with an **Inactive Responder** warning badge.
+  - Incoming `S247` RF packets (`[BCN]`, `[QM]`, `[IR]`) match `call_sign` (UPPERCASE trimmed): unknown call signs auto-insert with `is_registered = false` (**Unregistered Call Sign** badge); deactivated units (`is_active = false`) still ingest normally (no warning badge).
   - PostGIS `ST_Distance` Nearest Active Responders queries filter strictly to `is_active = true`.
 
 | Column | Type | Constraints | Purpose |
@@ -93,7 +93,7 @@
 | `team_type` | `TEXT` | `NOT NULL`, `DEFAULT 'General'` | Unit specialization (`Fire`, `Rescue`, `Medical`, `General`). |
 | `assigned_barangay_id` | `BIGINT` | `FK -> barangays.id` (`SET NULL`), `NULL` | Primary home/patrol barangay (embedded in Personal Onboarding QR). |
 | `is_registered` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | `false` for auto-discovered RF call signs awaiting Admin approval. |
-| `is_active` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | `false` excludes unit from dispatch pickers and flags incoming RF as Inactive. |
+| `is_active` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | `false` excludes the unit from nearest/dispatch pickers (its RF packets are still saved). |
 | `onboarded_by_user_id` | `UUID` | `FK -> users.id` (`SET NULL`), `NULL` | Admin who onboarded or approved the responder. |
 | `last_seen_at` | `TIMESTAMPTZ` | `NULL` | Timestamp of most recent decoded RF packet (`[BCN]`, `[QM]`, `[IR]`). |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | UTC creation timestamp. |
@@ -200,7 +200,7 @@
 - **What it stores:** Core emergency incident records — created automatically from incoming `[IR]` RF packets or manually by a web operator.
 - **When it is used:**
   - `POST /api/v1/rf/audio-ingest` — Idempotent upsert by `(responder_id, report_code)` so retransmits never duplicate or crash; auto-resolves `barangay_id` via `ST_Contains` and matches `incident_type_id` (leaving `NULL` + `raw_incident_type_name` for unlisted/field `"Other"` types).
-  - `/api/v1/incident-reports/*` — Full lifecycle (`open → verified → dispatched → resolved` \| `dismissed`), Simple Dispatch (`POST /{id}/dispatch`), PostGIS nearest responders (`GET /{id}/nearest-responders`), Dashboard KPIs, Map markers/heatmap, and CSV/XLSX/PDF exports.
+  - `/api/v1/incident-reports/*` — Full lifecycle (`open → dispatched → resolved` \| `dismissed`), Dispatch/Reassign (`POST /{id}/dispatch`), PostGIS nearest responders with busy label (`GET /{id}/nearest-responders`), Dashboard KPIs, Map markers/heatmap, and CSV/PDF exports.
 
 | Column | Type | Constraints | Purpose |
 | --- | --- | --- | --- |
@@ -216,10 +216,9 @@
 | `location` | `GEOGRAPHY(Point, 4326)` | `NULL`, **GiST index** | Incident GPS coordinates (nullable for `:ALL` no-GPS RF fallback). |
 | `location_description` | `TEXT` | `NULL` | Optional human landmark (e.g., `Near Halapitan Public Market`). |
 | `details` | `TEXT` | `NOT NULL` | Incident description text (`≤ 155` chars from RF; longer allowed for manual logs). |
-| `status` | `TEXT` | `NOT NULL`, `DEFAULT 'open'`, `CHECK IN ('open','verified','dispatched','resolved','dismissed')` | Lifecycle state (`dismissed` separates false alarms/pranks from `resolved` emergencies). |
+| `status` | `TEXT` | `NOT NULL`, `DEFAULT 'open'`, `CHECK IN ('open','dispatched','resolved','dismissed')` | Lifecycle state (`dismissed` separates false alarms/pranks from `resolved` emergencies). |
 | `source` | `TEXT` | `NOT NULL`, `CHECK IN ('rf_aprs','manual')` | Distinguishes RF-received vs. manually entered incidents (`T6`). |
 | `reported_at` | `TIMESTAMPTZ` | `NOT NULL` | UTC timestamp when incident was originally reported. |
-| `verified_at` | `TIMESTAMPTZ` | `NULL` | UTC timestamp when status transitioned to `verified`. |
 | `dispatched_at` | `TIMESTAMPTZ` | `NULL` | UTC timestamp when a responder was dispatched. |
 | `resolved_at` | `TIMESTAMPTZ` | `NULL` | UTC timestamp when incident was resolved. |
 | `dismissed_at` | `TIMESTAMPTZ` | `NULL` | UTC timestamp when a false alarm/prank was dismissed. |
@@ -231,12 +230,11 @@
 | Status | Timestamp Column | Plain-English Meaning |
 | --- | --- | --- |
 | `open` | `reported_at` | Initial state for newly ingested RF `[IR]` reports (flagged as unverified RF) or newly logged manual incidents awaiting dispatcher review. |
-| `verified` | `verified_at` | Dispatcher has confirmed the report is a legitimate emergency (e.g., via voice radio check or responder cross-check). |
-| `dispatched` | `dispatched_at` | A rescue unit (`assigned_responder_id`) has been assigned via Simple Dispatch (optionally broadcasting `DISPATCH <CALL_SIGN>: ...` over APRS). |
+| `dispatched` | `dispatched_at` | The dispatcher judged the report legitimate and assigned one rescue unit (`assigned_responder_id`), optionally broadcasting `DISPATCH <CALL_SIGN>: ...` over APRS. Can be reassigned while in this state. |
 | `resolved` | `resolved_at` | Emergency response is complete and the incident is closed. |
 | `dismissed` | `dismissed_at` | False alarm, accidental test packet, or prank/junk RF report (e.g., unlisted `"Hotdog"`) closed without counting as a real resolved emergency. |
 
-- **Human-in-the-Loop RF Verification (`T6`):** Incoming RF `[IR]` reports always start as `open` with an explicit unverified-RF disclaimer badge until a Dispatcher verifies and dispatches a unit, preventing unauthenticated open-radio packets from triggering blind deployments.
+- **Human-in-the-Loop RF Verification (`T6`):** Incoming RF `[IR]` reports always start as `open` with an explicit unverified-RF disclaimer badge until a Dispatcher dispatches a unit (dispatching is the verification step) or dismisses them, preventing unauthenticated open-radio packets from triggering blind deployments.
 - **Clean False-Alarm Separation (`dismissed` vs. `resolved`):** Separating `dismissed` from `resolved` keeps LDRRMO emergency response KPIs and barangay heatmaps accurate while still letting `admin` permanently `DELETE` spam if needed.
 
 ---
@@ -258,13 +256,12 @@
 ---
 
 ### 11. `system_settings`
-- **What it stores:** Singleton key-value operational settings (`JSONB` values) controlling HQ defaults, radio timing, and offline QR catalog versioning.
+- **What it stores:** Singleton key-value operational settings (`JSONB` values) controlling HQ coordinates and the web-side TX delay.
 - **When it is used:**
-  - `GET` / `PATCH /api/v1/settings` — Admin configures HQ coordinates (`7.9186, 125.3286`), `tx_delay_ms` (`600`), and `beacon_interval_sec` (`300`). *(AX.25 network source stays fixed to `"S247"` in protocol code.)*
-  - `GET /api/v1/settings/catalog-qr` & `GET /api/v1/responders/{id}/onboarding-qr` — Reads `catalog_version`, `tx_delay_ms`, and `beacon_interval_sec` to build `S247:1` QR payloads.
-  - Every `incident_types` or radio-timing write atomically increments `catalog_version` (`1 → 2 → 3...`).
+  - `GET` / `PATCH /api/v1/settings` — Admin configures HQ coordinates (`7.9186, 125.3286`) and `tx_delay_ms` (`600`). *(AX.25 network source stays fixed to `"S247"` in protocol code; mobile radio timing is fixed in the app.)*
+  - `POST /api/v1/messages` and dispatch TX read HQ coordinates and `tx_delay_ms` when modulating outgoing AFSK.
 
 | Column | Type | Constraints | Purpose |
 | --- | --- | --- | --- |
-| `key` | `TEXT` | `PK` | Setting key (`hq_latitude`, `hq_longitude`, `tx_delay_ms`, `beacon_interval_sec`, `catalog_version`). |
+| `key` | `TEXT` | `PK` | Setting key (`hq_latitude`, `hq_longitude`, `tx_delay_ms`). |
 | `value` | `JSONB` | `NOT NULL` | Typed JSON setting value (number, string, or object). |
