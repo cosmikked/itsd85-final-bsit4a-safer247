@@ -161,3 +161,19 @@ export interface Responder {
   is_active: boolean;
   last_seen_at: string | null;
 }
+
+export type Geometry =
+  | { type: "Polygon"; coordinates: number[][][] }
+  | { type: "MultiPolygon"; coordinates: number[][][][] };
+
+export interface BarangayGeo extends Barangay {
+  centroid_lat: number;
+  centroid_lng: number;
+  geometry: Geometry | null;
+}
+
+export interface AppSettings {
+  hq_latitude: number;
+  hq_longitude: number;
+  tx_delay_ms: number;
+}
