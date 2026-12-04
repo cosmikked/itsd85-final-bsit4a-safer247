@@ -100,6 +100,8 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         ignored_tables = _get_extension_and_non_public_tables(connection)
+        # End SQLAlchemy 2.0's autobegin read transaction so Alembic owns migration commits.
+        connection.rollback()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

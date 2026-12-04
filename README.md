@@ -37,10 +37,14 @@ Edit `.env` and replace the `CHANGE_ME_*` placeholders for local development (ne
 
 ---
 
-### Step 2: Start PostgreSQL 17 + PostGIS Container
-With **Docker Desktop** running, start the local PostGIS database on port `5433` (avoids conflicts with any local Windows Postgres on `5432`):
+### Step 2: Pull Image & Start PostgreSQL 17 + PostGIS Container
+With **Docker Desktop** running, pull the official PostGIS image and start the local database on port `5433` (avoids conflicts with any local Windows Postgres on `5432`):
 
 ```powershell
+# 1. Download the pre-built PostgreSQL 17 + PostGIS image (one-time)
+docker pull postgis/postgis:17-3.5-alpine
+
+# 2. Create and start the container
 docker run -d --name safer247-postgis-dev `
   -e POSTGRES_USER=safer247 `
   -e POSTGRES_PASSWORD=safer247_dev_only `
@@ -80,6 +84,8 @@ py -3.12 -m venv .venv
 
 # 3. Apply Alembic migrations and verify zero model/schema drift
 .\.venv\Scripts\alembic.exe upgrade head
+
+# check whether all migrations have been applied, and whether python models match the actual db tables
 .\.venv\Scripts\alembic.exe check
 
 # 4. Run the idempotent PostGIS seed script (24 barangays, 5 system types, demo accounts, sample data)
@@ -116,11 +122,24 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ---
 
-### Step 7: Stopping Local Containers When Done
+### Step 7: Stopping or Resetting Local Containers
 ```powershell
+# Pause/stop both containers (keeps your database data)
 docker stop safer247-postgis-dev safer247-rf-gateway-dev
 ```
-To remove them completely: `docker rm safer247-postgis-dev safer247-rf-gateway-dev` (note: removing `safer247-postgis-dev` deletes its local dev database data).
+
+To delete the containers and images completely and start from scratch (note: removing `safer247-postgis-dev` with `-v` deletes its local dev database data, so you will need to re-run `alembic upgrade head` and `python -m app.db.seed` after recreating it):
+
+```powershell
+# 1. Stop both containers (if running)
+docker stop safer247-postgis-dev safer247-rf-gateway-dev
+
+# 2. Remove both containers and Postgres's anonymous data volume
+docker rm -v safer247-postgis-dev safer247-rf-gateway-dev
+
+# 3. Remove both images
+docker rmi postgis/postgis:17-3.5-alpine safer247-rf-gateway
+```
 
 ---
 
