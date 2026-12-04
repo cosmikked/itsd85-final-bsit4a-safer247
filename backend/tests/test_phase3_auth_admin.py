@@ -174,7 +174,7 @@ def test_incident_types_crud_and_protected_defaults() -> None:
     admin = _login(client, cfg.seed_admin_username, cfg.seed_admin_password)
     headers = {"Authorization": f"Bearer {admin['access_token']}"}
 
-    # Baseline Fire type must be protected from deactivation and deletion
+    # Baseline Fire type must be protected from deletion; `is_active` is no longer editable
     types_resp = client.get("/api/v1/incident-types?limit=50", headers=headers)
     assert types_resp.status_code == 200
     fire = next(t for t in types_resp.json()["data"] if t["name"] == "Fire")

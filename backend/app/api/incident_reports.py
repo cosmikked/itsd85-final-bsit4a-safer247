@@ -63,7 +63,6 @@ class IncidentReportOut(BaseModel):
     responder_id: uuid.UUID | None
     reporter_call_sign: str | None
     reporter_is_registered: bool | None
-    reporter_is_active: bool | None
     assigned_responder_id: uuid.UUID | None
     assigned_responder_call_sign: str | None
     created_by_user_id: uuid.UUID | None
@@ -197,7 +196,6 @@ def _incident_select_statement():
             IncidentType.color_hex.label("incident_type_color"),
             reporter.call_sign.label("reporter_call_sign"),
             reporter.is_registered.label("reporter_is_registered"),
-            reporter.is_active.label("reporter_is_active"),
             assigned.call_sign.label("assigned_responder_call_sign"),
             Barangay.name.label("barangay_name"),
             func.ST_Y(cast(IncidentReport.location, Geometry)).label("lat"),
@@ -225,7 +223,6 @@ def _row_to_incident_out(row: Any) -> IncidentReportOut:
         responder_id=inc.responder_id,
         reporter_call_sign=row["reporter_call_sign"],
         reporter_is_registered=row["reporter_is_registered"],
-        reporter_is_active=row["reporter_is_active"],
         assigned_responder_id=inc.assigned_responder_id,
         assigned_responder_call_sign=row["assigned_responder_call_sign"],
         created_by_user_id=inc.created_by_user_id,

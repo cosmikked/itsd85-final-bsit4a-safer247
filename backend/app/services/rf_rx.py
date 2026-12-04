@@ -138,8 +138,9 @@ def ingest_ax25_frames(db: Session, frames: list[dict[str, Any]]) -> RfIngestSum
 
         payload = packet.payload
         responder = _get_or_create_responder(db, payload.sender, now)
+        # Packets from deactivated responders are still persisted (no warning badge); the
+        # responder is only excluded from nearest/assign pickers elsewhere.
         is_unregistered = not responder.is_registered
-        is_inactive = not responder.is_active
 
         location_wkt: str | None = None
         resolved_barangay_id: int | None = None
@@ -197,7 +198,6 @@ def ingest_ax25_frames(db: Session, frames: list[dict[str, Any]]) -> RfIngestSum
                 "responder_id": str(responder.id),
                 "call_sign": responder.call_sign,
                 "is_unregistered": is_unregistered,
-                "is_inactive": is_inactive,
                 "lat": lat,
                 "lng": lng,
                 "barangay_name": resolved_barangay_name,
@@ -259,7 +259,6 @@ def ingest_ax25_frames(db: Session, frames: list[dict[str, Any]]) -> RfIngestSum
                 "call_sign": responder.call_sign,
                 "body": payload.message,
                 "is_unregistered": is_unregistered,
-                "is_inactive": is_inactive,
                 "ack_incident_id": ack_incident_id,
                 "lat": lat,
                 "lng": lng,
@@ -340,7 +339,6 @@ def ingest_ax25_frames(db: Session, frames: list[dict[str, Any]]) -> RfIngestSum
                 ),
                 "is_unlisted_type": is_unlisted_type,
                 "is_unregistered": is_unregistered,
-                "is_inactive": is_inactive,
                 "lat": lat,
                 "lng": lng,
                 "barangay_name": resolved_barangay_name,

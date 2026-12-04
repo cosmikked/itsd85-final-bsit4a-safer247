@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
@@ -30,7 +30,6 @@ class IncidentTypeOut(BaseModel):
     description: str | None
     color_hex: str
     is_system: bool
-    is_active: bool
 
 
 class IncidentTypeListResponse(BaseModel):
@@ -57,7 +56,6 @@ class IncidentTypeUpdateRequest(BaseModel):
 
     description: str | None = Field(default=None, max_length=300)
     color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    is_active: bool | None = None
 
 
 @router.get("", response_model=IncidentTypeListResponse)
@@ -65,12 +63,9 @@ def list_incident_types(
     _user: Annotated[User, Depends(require_auth)],
     db: Annotated[Session, Depends(get_db)],
     params: Annotated[ListParams, Depends(get_list_params)],
-    is_active: Annotated[bool | None, Query()] = None,
 ) -> dict[str, Any]:
     """List incident types (5 protected system defaults + custom types)."""
     filters = []
-    if is_active is not None:
-        filters.append(IncidentType.is_active == is_active)
     if params.q:
         pattern = f"%{params.q}%"
         filters.append(
@@ -87,7 +82,6 @@ def list_incident_types(
                     "id": IncidentType.id,
                     "name": IncidentType.name,
                     "is_system": IncidentType.is_system,
-                    "is_active": IncidentType.is_active,
                 },
                 IncidentType.id.asc(),
             )
@@ -171,25 +165,15 @@ def update_incident_type(
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> IncidentTypeOut:
-    """Update description, color, or active status (`name` is immutable; `is_system` protected)."""
+    """Update description or color (`name` is immutable; the schema forbids other fields)."""
     item = db.get(IncidentType, type_id)
     if item is None:
         raise ApiError(404, "NOT_FOUND", "Incident type not found.")
-
-    # Protect the 5 baseline defaults from deactivation so Web & fresh APKs stay aligned.
-    if item.is_system and payload.is_active is False:
-        raise ApiError(
-            422,
-            "VALIDATION_ERROR",
-            "Baseline system incident types cannot be deactivated.",
-        )
 
     if "description" in payload.model_fields_set:
         item.description = payload.description.strip() if payload.description else None
     if payload.color_hex is not None:
         item.color_hex = payload.color_hex.upper()
-    if payload.is_active is not None:
-        item.is_active = payload.is_active
 
     db.commit()
     db.refresh(item)
@@ -213,8 +197,8 @@ def delete_incident_type(
             "Baseline system incident types cannot be deleted.",
         )
 
-    # Only unused custom types may be hard-deleted; referenced types must use soft-deactivate
-    # via PATCH (`is_active=false`) so historical incident reports never lose their category.
+    # Only unused custom types may be deleted so historical incident reports never lose
+    # their category.
     ref_count = int(
         db.scalar(
             select(func.count())
@@ -227,8 +211,7 @@ def delete_incident_type(
         raise ApiError(
             409,
             "CONFLICT",
-            "Cannot delete an incident type referenced by existing reports; "
-            "soft-deactivate it via PATCH instead.",
+            "Cannot delete an incident type that is used by existing incident reports.",
         )
 
     db.delete(item)

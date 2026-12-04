@@ -173,7 +173,7 @@ def test_rf_audio_ingest_s247_filter_dedup_ack_and_inactive_flags(
 
     created_msg_ids: list[str] = []
     try:
-        # Temporarily deactivate SAR-01 to verify Inactive Responder warning without drop
+        # Temporarily deactivate SAR-01: its packets must still be persisted (no drop, no badge)
         with get_session_factory()() as db:
             sar01 = db.scalar(select(Responder).where(Responder.call_sign == "SAR-01"))
             assert sar01 is not None
@@ -217,7 +217,7 @@ def test_rf_audio_ingest_s247_filter_dedup_ack_and_inactive_flags(
 
         bcn_event = next(ev for ev in summary["events"] if ev["kind"] == "beacon")
         assert bcn_event["call_sign"] == "SAR-01"
-        assert bcn_event["is_inactive"] is True
+        assert "is_inactive" not in bcn_event  # deactivated responders carry no warning badge
 
         # Verify persisted incident + automated RF ACK note (`user_id IS NULL`)
         inc_detail = client.get(

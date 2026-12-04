@@ -118,7 +118,7 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
   8. `/responders` & `/responders/:id` — Directory with **`Unregistered Call Sign`** badges, an `Inactive` status chip + beacon trail history; Admin-only `+ Onboard Responder`, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete.
   9. `/templates` — Advisory Templates CRUD (`≤ 175`-char counter, Admin-only Delete).
   10. `/rf-gateway` — Live `rf-gateway` status & fallback panel (`T3`), mic diagnostics, and WAV file test uploader.
-  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, read-only Barangays with map preview (edit name/area), web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused / soft-deactivate), and HQ settings (fixed `S247` network ID); Dispatcher sees profile info in `/settings`.
+  11. `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` — Admin-only Users CRUD, read-only Barangays with map preview (edit name/area), web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused), and HQ settings (fixed `S247` network ID); Dispatcher sees profile info in `/settings`.
 
 **Exit Gate:** Zero console errors, all 11 screens usable at `360 px` width and desktop, role-gated menus/buttons verified for both `admin` and `dispatcher`, and live acoustic audio TX/RX + SSE updates working end-to-end.
 
