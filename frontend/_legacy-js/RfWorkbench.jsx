@@ -870,11 +870,6 @@ export default function RfWorkbench() {
                                 Unregistered
                               </span>
                             )}
-                            {payload?.is_inactive && (
-                              <span className="rounded bg-red-100 px-1.5 py-0.5 font-semibold text-red-900">
-                                Inactive
-                              </span>
-                            )}
                             {payload?.is_unlisted_type && (
                               <span className="rounded bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-900">
                                 Unlisted Type

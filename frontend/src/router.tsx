@@ -1,0 +1,33 @@
+import { createBrowserRouter } from "react-router-dom";
+import { RequireAuth, RequireRole } from "@/auth/guards";
+import { AppShell } from "@/components/layout/AppShell";
+import ComingSoon from "@/pages/ComingSoon";
+import LoginPage from "@/pages/LoginPage";
+import SettingsPage from "@/pages/SettingsPage";
+
+// Screens still to build (see BUILD_PHASES.md Phase 4) point at <ComingSoon />.
+const placeholders = ["/", "/incidents", "/map", "/responders", "/messaging", "/templates", "/rf-gateway"];
+
+export const router = createBrowserRouter([
+  { path: "/login", element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          ...placeholders.map((path) => ({ path, element: <ComingSoon /> })),
+          { path: "/settings", element: <SettingsPage /> },
+          {
+            element: <RequireRole role="admin" />,
+            children: ["/admin/users", "/admin/barangays", "/admin/incident-types"].map((path) => ({
+              path,
+              element: <ComingSoon />,
+            })),
+          },
+          { path: "*", element: <ComingSoon /> },
+        ],
+      },
+    ],
+  },
+]);
