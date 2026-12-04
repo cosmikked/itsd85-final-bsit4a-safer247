@@ -93,7 +93,7 @@ SAMPLE_INCIDENTS: tuple[
         "RPT-SF0002",
         "Little Baguio",
         "Medical",
-        "verified",
+        "open",
         "rf_aprs",
         "MED-01",
         None,
@@ -141,7 +141,7 @@ SAMPLE_INCIDENTS: tuple[
         "RPT-SF0006",
         "Bonacao",
         "Flood",
-        "verified",
+        "open",
         "rf_aprs",
         "RESCUE-01",
         None,
@@ -177,7 +177,7 @@ SAMPLE_INCIDENTS: tuple[
         "RPT-SF0009",
         "Cayaga",
         "Landslide",
-        "verified",
+        "open",
         "rf_aprs",
         "RESCUE-02",
         None,
@@ -237,7 +237,7 @@ SAMPLE_INCIDENTS: tuple[
         "RPT-SF0014",
         "Malayanan",
         "Landslide",
-        "verified",
+        "open",
         "manual",
         None,
         None,
@@ -548,11 +548,6 @@ def _seed_incidents_and_messages(
             session.add(source_msg)
             session.flush()
 
-        verified_at = (
-            reported_at + timedelta(minutes=10)
-            if status in ("verified", "dispatched", "resolved")
-            else None
-        )
         dispatched_at = (
             reported_at + timedelta(minutes=20)
             if status in ("dispatched", "resolved")
@@ -576,7 +571,6 @@ def _seed_incidents_and_messages(
             status=status,
             source=source,
             reported_at=reported_at,
-            verified_at=verified_at,
             dispatched_at=dispatched_at,
             resolved_at=resolved_at,
             dismissed_at=dismissed_at,

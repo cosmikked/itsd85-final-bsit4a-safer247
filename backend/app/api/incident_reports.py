@@ -33,7 +33,7 @@ from app.services.rf_tx import transmit_quick_message
 
 router = APIRouter(prefix="/api/v1/incident-reports", tags=["Incident Reports"])
 
-IncidentStatusLiteral = Literal["open", "verified", "dispatched", "resolved", "dismissed"]
+IncidentStatusLiteral = Literal["open", "dispatched", "resolved", "dismissed"]
 IncidentSourceLiteral = Literal["rf_aprs", "manual"]
 
 
@@ -76,7 +76,6 @@ class IncidentReportOut(BaseModel):
     status: str
     source: str
     reported_at: datetime
-    verified_at: datetime | None
     dispatched_at: datetime | None
     resolved_at: datetime | None
     dismissed_at: datetime | None
@@ -239,7 +238,6 @@ def _row_to_incident_out(row: Any) -> IncidentReportOut:
         status=inc.status,
         source=inc.source,
         reported_at=inc.reported_at,
-        verified_at=inc.verified_at,
         dispatched_at=inc.dispatched_at,
         resolved_at=inc.resolved_at,
         dismissed_at=inc.dismissed_at,
@@ -290,21 +288,13 @@ def _fetch_incident_detail(db: Session, incident_id: uuid.UUID) -> IncidentRepor
 
 
 def _apply_status_timestamp(incident: IncidentReport, new_status: str, now: datetime) -> None:
-    # Auto-stamp milestone timestamps the first time an incident enters each lifecycle state;
-    # jumping straight to `dispatched`/`resolved` also backfills `verified_at` if unset.
+    # Auto-stamp milestone timestamps the first time an incident enters each lifecycle state
+    # (`open -> dispatched -> resolved` | `dismissed`).
     incident.status = new_status
-    if new_status == "verified" and incident.verified_at is None:
-        incident.verified_at = now
-    elif new_status == "dispatched":
-        if incident.verified_at is None:
-            incident.verified_at = now
-        if incident.dispatched_at is None:
-            incident.dispatched_at = now
-    elif new_status == "resolved":
-        if incident.verified_at is None:
-            incident.verified_at = now
-        if incident.resolved_at is None:
-            incident.resolved_at = now
+    if new_status == "dispatched" and incident.dispatched_at is None:
+        incident.dispatched_at = now
+    elif new_status == "resolved" and incident.resolved_at is None:
+        incident.resolved_at = now
     elif new_status == "dismissed" and incident.dismissed_at is None:
         incident.dismissed_at = now
 

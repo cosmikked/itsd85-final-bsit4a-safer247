@@ -37,7 +37,7 @@ TRANSMISSION_STATUSES = (
     "failed",
     "canceled",
 )
-INCIDENT_STATUSES = ("open", "verified", "dispatched", "resolved", "dismissed")
+INCIDENT_STATUSES = ("open", "dispatched", "resolved", "dismissed")
 INCIDENT_SOURCES = ("rf_aprs", "manual")
 
 
@@ -277,7 +277,7 @@ class IncidentReport(Base):
     __tablename__ = "incident_reports"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('open', 'verified', 'dispatched', 'resolved', 'dismissed')",
+            "status IN ('open', 'dispatched', 'resolved', 'dismissed')",
             name="status",
         ),
         CheckConstraint("source IN ('rf_aprs', 'manual')", name="source"),
@@ -328,7 +328,6 @@ class IncidentReport(Base):
     reported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

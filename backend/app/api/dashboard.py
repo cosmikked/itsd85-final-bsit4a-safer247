@@ -59,7 +59,6 @@ class DashboardSummaryOut(BaseModel):
 
     total_incidents: int
     open_incidents: int
-    verified_incidents: int
     dispatched_incidents: int
     resolved_incidents: int
     dismissed_incidents: int
@@ -177,7 +176,6 @@ def get_dashboard_summary(
     return DashboardSummaryOut(
         total_incidents=total_incidents,
         open_incidents=status_counts.get("open", 0),
-        verified_incidents=status_counts.get("verified", 0),
         dispatched_incidents=status_counts.get("dispatched", 0),
         resolved_incidents=status_counts.get("resolved", 0),
         dismissed_incidents=status_counts.get("dismissed", 0),
