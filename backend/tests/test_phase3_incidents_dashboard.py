@@ -165,6 +165,90 @@ def test_incident_lifecycle_postgis_dispatch_and_t3_fallback(
                     db.commit()
 
 
+def test_reassign_busy_label_and_closed_incident_guard() -> None:
+    cfg = get_settings()
+    client = _client()
+    admin_headers = _auth_headers(client, cfg.seed_admin_username, cfg.seed_admin_password)
+    disp_headers = _auth_headers(
+        client, cfg.seed_dispatcher_username, cfg.seed_dispatcher_password
+    )
+    fire_resp = client.get("/api/v1/incident-types?q=Fire", headers=disp_headers)
+    fire_id = next(t["id"] for t in fire_resp.json()["data"] if t["name"] == "Fire")
+
+    def _create_incident() -> dict[str, object]:
+        resp = client.post(
+            "/api/v1/incident-reports",
+            headers=disp_headers,
+            json={
+                "incident_type_id": fire_id,
+                "lat": 7.9186,
+                "lng": 125.3286,
+                "details": "Reassign / busy-label test incident",
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        return resp.json()
+
+    def _nearest(incident_id: str) -> dict[str, dict[str, object]]:
+        resp = client.get(
+            f"/api/v1/incident-reports/{incident_id}/nearest-responders?limit=20",
+            headers=disp_headers,
+        )
+        assert resp.status_code == 200
+        return {item["call_sign"]: item for item in resp.json()["data"]}
+
+    def _dispatch(incident_id: str, responder_id: str) -> object:
+        # `send_aprs_dispatch=False` = voice-radio-only dispatch, so no rf-gateway is needed.
+        return client.post(
+            f"/api/v1/incident-reports/{incident_id}/dispatch",
+            headers=disp_headers,
+            json={"assigned_responder_id": responder_id, "send_aprs_dispatch": False},
+        )
+
+    incident_a = _create_incident()
+    incident_b = _create_incident()
+    ids = [str(incident_a["id"]), str(incident_b["id"])]
+    try:
+        units = _nearest(ids[0])
+        assert "FIRE-01" in units
+        other_call_sign = next(cs for cs in units if cs != "FIRE-01")
+
+        # Dispatch FIRE-01 to A -> `dispatched` immediately (no ACK needed).
+        first = _dispatch(ids[0], str(units["FIRE-01"]["responder_id"]))
+        assert first.status_code == 200
+        assert first.json()["incident"]["status"] == "dispatched"
+
+        # FIRE-01 is busy on A but still selectable for B (dispatcher decides).
+        on_b = _nearest(ids[1])
+        assert on_b["FIRE-01"]["busy_report_code"] == incident_a["report_code"]
+
+        # Reassign A -> another unit: timeline records the hand-over, busy label moves.
+        reassigned = _dispatch(ids[0], str(units[other_call_sign]["responder_id"]))
+        assert reassigned.status_code == 200
+        body = reassigned.json()["incident"]
+        assert body["status"] == "dispatched"
+        assert body["assigned_responder_call_sign"] == other_call_sign
+        assert any(
+            f"Reassigned FIRE-01 → {other_call_sign}" in n["note"] for n in body["notes"]
+        )
+        after = _nearest(ids[1])
+        assert after["FIRE-01"]["busy_report_code"] != incident_a["report_code"]
+        assert after[other_call_sign]["busy_report_code"] == incident_a["report_code"]
+
+        # Closed incidents cannot be (re)dispatched.
+        dismissed = client.patch(
+            f"/api/v1/incident-reports/{ids[0]}",
+            headers=disp_headers,
+            json={"status": "dismissed"},
+        )
+        assert dismissed.status_code == 200
+        blocked = _dispatch(ids[0], str(units["FIRE-01"]["responder_id"]))
+        assert blocked.status_code == 422
+    finally:
+        for incident_id in ids:
+            client.delete(f"/api/v1/incident-reports/{incident_id}", headers=admin_headers)
+
+
 def test_dashboard_summary_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = get_settings()
     client = _client()

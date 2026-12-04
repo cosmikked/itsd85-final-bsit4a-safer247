@@ -11,10 +11,10 @@
 The PRD was simplified to the core loop **Report → Assign → Track → Close** (see [PRD.md](../PRD.md) §4.0 and [FLOWS.md](./FLOWS.md)). Phases 0–3 were built against the earlier spec, so the items below must be reconciled **before** the Phase 3 routers are checked off and before `openapi.yaml` is exported. The Phase 3–4 descriptions further down are updated to the new spec; Phase 1–2 text is kept as the historical record. Each item is its own increment (teach-back + developer-run commands per `AGENTS.md`).
 
 ### Backend / DB
-- [ ] **S1 — Alembic migration `0002`:** drop `verified` from the `incident_reports.status` CHECK (migrate existing `verified` rows → `open`), drop `verified_at`; update `models.py`, `seed.py` sample data, and the status enums/schemas.
-- [ ] **S2 — Remove catalog sync:** delete `GET /settings/catalog-qr`, `catalog_version` writes/bumps, and the `catalog_version`/`beacon_interval_sec` seed keys; trim `system_settings` to `hq_latitude`, `hq_longitude`, `tx_delay_ms`.
-- [ ] **S3 — Identity-only onboarding QR:** `GET /responders/{id}/onboarding-qr` returns `S247:1:{"t":"onboard","r":{"cs","dn","tm"}}` only (`backend/app/api/responders.py`).
-- [ ] **S4 — RX type matching:** case-insensitive match against `incident_types.name` in `backend/app/services/rf_rx.py`; unmatched → `Unlisted: <name>` flag. Remove the `Inactive Responder` flag (packets still saved).
+- [x] **S1 — Alembic migration `0002`:** drop `verified` from the `incident_reports.status` CHECK (migrate existing `verified` rows → `open`), drop `verified_at`; update `models.py`, `seed.py` sample data, and the status enums/schemas.
+- [x] **S2 — Remove catalog sync (+ S3 identity-only onboarding QR, migration `0003`):** delete `GET /settings/catalog-qr`, `catalog_version` writes/bumps, and the `catalog_version`/`beacon_interval_sec` seed keys; trim `system_settings` to `hq_latitude`, `hq_longitude`, `tx_delay_ms`.
+- [x] **S3 — Identity-only onboarding QR (done together with S2):** `GET /responders/{id}/onboarding-qr` returns `S247:1:{"t":"onboard","r":{"cs","dn","tm"}}` only (`backend/app/api/responders.py`).
+- [x] **S4 — RX type matching:** case-insensitive match against `incident_types.name` in `backend/app/services/rf_rx.py` (already existed); unmatched → `Unlisted: <name>` flag. Removed the `Inactive Responder` flag (packets still saved). Also dropped incident-type soft-deactivation (delete-unused only; `is_active` column kept, unused).
 - [ ] **S5 — Dispatch/reassign:** dispatch sets `dispatched` immediately; allow reassign while `dispatched` with auto-note `Reassigned A → B`; nearest-responders adds `busy_report_code`.
 - [ ] **S6 — Barangays:** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
 - [ ] **S7 — Tests:** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.

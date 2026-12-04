@@ -158,6 +158,9 @@ class NearestResponderOut(BaseModel):
     display_name: str | None
     team_type: str
     is_registered: bool
+    # Report code of another unresolved incident this unit is already dispatched to (UI shows
+    # a grey "On RPT-x" label); busy units stay selectable so the dispatcher decides.
+    busy_report_code: str | None
     distance_meters: float
     distance_km: float
     lat: float
@@ -566,10 +569,18 @@ def dispatch_incident_report(
     user: Annotated[User, Depends(require_auth)],
     db: Annotated[Session, Depends(get_db)],
 ) -> DispatchResponse:
-    """Assign an active responder, mark dispatched, and optionally transmit APRS Quick Message."""
+    """Assign (or reassign) one active responder, mark dispatched, optionally transmit APRS TX."""
     incident = db.get(IncidentReport, incident_id)
     if incident is None:
         raise ApiError(404, "NOT_FOUND", "Incident report not found.")
+    # Lifecycle is `open -> dispatched -> resolved | dismissed`: dispatch (and reassign while
+    # already dispatched) is only valid before the incident is closed.
+    if incident.status not in ("open", "dispatched"):
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            f"Cannot dispatch an incident that is already {incident.status}.",
+        )
 
     responder = db.get(Responder, payload.assigned_responder_id)
     if responder is None:
@@ -583,6 +594,13 @@ def dispatch_incident_report(
         )
 
     now = datetime.now(UTC)
+    # Reassign: remember who held the incident so the timeline records the hand-over.
+    previous = (
+        db.get(Responder, incident.assigned_responder_id)
+        if incident.assigned_responder_id is not None
+        else None
+    )
+    is_reassign = previous is not None and previous.id != responder.id
     incident.assigned_responder_id = responder.id
     _apply_status_timestamp(incident, "dispatched", now)
 
@@ -622,12 +640,14 @@ def dispatch_incident_report(
             transmission_status=tx_result.message.transmission_status,
             sent_at=tx_result.message.sent_at,
         )
-        note_body = (
-            f"Dispatched {responder.call_sign} "
-            f"(APRS TX: {tx_result.message.transmission_status})."
-        )
+        tx_detail = f"APRS TX: {tx_result.message.transmission_status}"
     else:
-        note_body = f"Dispatched {responder.call_sign} (without APRS broadcast)."
+        tx_detail = "without APRS broadcast"
+
+    if is_reassign and previous is not None:
+        note_body = f"Reassigned {previous.call_sign} → {responder.call_sign} ({tx_detail})."
+    else:
+        note_body = f"Dispatched {responder.call_sign} ({tx_detail})."
 
     db.add(IncidentNote(incident_report_id=incident.id, user_id=user.id, note=note_body))
     db.commit()
@@ -671,6 +691,22 @@ def get_nearest_responders(
         .subquery("ranked_locs")
     )
 
+    # A unit is "busy" while dispatched to a *different* unresolved incident; correlated to the
+    # outer `responders` row, newest dispatch first.
+    busy = aliased(IncidentReport, name="busy_incident")
+    busy_code_expr = (
+        select(busy.report_code)
+        .where(
+            busy.assigned_responder_id == Responder.id,
+            busy.status == "dispatched",
+            busy.id != incident_id,
+        )
+        .order_by(busy.dispatched_at.desc().nulls_last())
+        .limit(1)
+        .scalar_subquery()
+        .label("busy_report_code")
+    )
+
     # ...then PostGIS `ST_Distance` computes spheroid meters on Geography points for active units.
     distance_expr = func.ST_Distance(ranked_locs.c.location, IncidentReport.location).label(
         "distance_meters"
@@ -683,6 +719,7 @@ def get_nearest_responders(
                 Responder.display_name,
                 Responder.team_type,
                 Responder.is_registered,
+                busy_code_expr,
                 distance_expr,
                 func.ST_Y(cast(ranked_locs.c.location, Geometry)).label("lat"),
                 func.ST_X(cast(ranked_locs.c.location, Geometry)).label("lng"),
@@ -707,6 +744,7 @@ def get_nearest_responders(
             display_name=row["display_name"],
             team_type=row["team_type"],
             is_registered=row["is_registered"],
+            busy_report_code=row["busy_report_code"],
             distance_meters=round(float(row["distance_meters"]), 1),
             distance_km=round(float(row["distance_meters"]) / 1000.0, 2),
             lat=float(row["lat"]),
