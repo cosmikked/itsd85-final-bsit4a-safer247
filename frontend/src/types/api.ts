@@ -210,3 +210,23 @@ export interface QrPayload {
   qr_text: string;
   data: { t: string; r: { cs: string; dn: string | null; tm: string } };
 }
+
+export interface TrailPoint {
+  lat: number;
+  lng: number;
+  barangay_name: string | null;
+  recorded_at: string;
+}
+
+/** `GET /responders/tracking` item. */
+export interface TrackedResponder {
+  id: string;
+  call_sign: string;
+  display_name: string | null;
+  team_type: string;
+  is_registered: boolean;
+  is_active: boolean;
+  last_seen_at: string | null;
+  latest_location: LocationSnapshot | null;
+  trail: TrailPoint[];
+}
