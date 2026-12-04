@@ -90,3 +90,16 @@ export interface DashboardSummary {
   timeline_daily: { date: string; count: number }[];
   recent_incidents: IncidentReport[];
 }
+
+export interface IncidentType {
+  id: number;
+  name: string;
+  description: string | null;
+  color_hex: string;
+  is_system: boolean;
+}
+
+export interface Barangay {
+  id: number;
+  name: string;
+}

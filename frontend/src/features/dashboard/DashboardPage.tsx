@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { IncidentTypeLabel } from "@/components/IncidentTypeLabel";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -22,7 +22,7 @@ import {
 import { useApi } from "@/hooks/use-api";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { DashboardSummary, IncidentReport, RfGatewayStatus } from "@/types/api";
+import type { DashboardSummary, RfGatewayStatus } from "@/types/api";
 
 const chartConfig = {
   count: { label: "Incidents", color: "var(--color-primary)" },
@@ -33,11 +33,6 @@ const RF_LABEL: Record<RfGatewayStatus, { text: string; dot: string }> = {
   degraded: { text: "Degraded", dot: "bg-warning" },
   offline: { text: "Offline", dot: "bg-destructive" },
 };
-
-function typeLabel(i: IncidentReport): string {
-  if (i.incident_type_name) return i.incident_type_name;
-  return `Unlisted: ${i.raw_incident_type_name ?? "Unknown"}`;
-}
 
 function Kpi({
   label,
@@ -220,20 +215,7 @@ function DashboardBody({ data }: { data: DashboardSummary }) {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      {i.is_unlisted_type ? (
-                        <Badge variant="outline" className="border-transparent bg-warning-soft text-on-warning-soft">
-                          {typeLabel(i)}
-                        </Badge>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span
-                            aria-hidden
-                            className="size-2 rounded-full"
-                            style={{ backgroundColor: i.incident_type_color ?? "#64748B" }}
-                          />
-                          {typeLabel(i)}
-                        </span>
-                      )}
+                      <IncidentTypeLabel incident={i} />
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">{i.barangay_name ?? "—"}</TableCell>
                     <TableCell>

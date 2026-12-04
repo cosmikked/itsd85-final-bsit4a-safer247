@@ -2,12 +2,13 @@ import { createBrowserRouter } from "react-router-dom";
 import { RequireAuth, RequireRole } from "@/auth/guards";
 import { AppShell } from "@/components/layout/AppShell";
 import DashboardPage from "@/features/dashboard/DashboardPage";
+import IncidentsPage from "@/features/incidents/IncidentsPage";
 import ComingSoon from "@/pages/ComingSoon";
 import LoginPage from "@/pages/LoginPage";
 import SettingsPage from "@/pages/SettingsPage";
 
 // Screens still to build (see BUILD_PHASES.md Phase 4) point at <ComingSoon />.
-const placeholders = ["/incidents", "/map", "/responders", "/messaging", "/templates", "/rf-gateway"];
+const placeholders = ["/map", "/responders", "/messaging", "/templates", "/rf-gateway"];
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: "/", element: <DashboardPage /> },
+          { path: "/incidents", element: <IncidentsPage /> },
           ...placeholders.map((path) => ({ path, element: <ComingSoon /> })),
           { path: "/settings", element: <SettingsPage /> },
           {
