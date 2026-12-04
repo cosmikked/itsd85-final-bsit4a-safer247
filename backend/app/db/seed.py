@@ -33,9 +33,9 @@ _PASSWORD_HASHER = PasswordHasher()
 BASELINE_INCIDENT_TYPES: tuple[tuple[str, str, str], ...] = (
     ("Fire", "Structural, residential, brush, or wildland fire.", "#DC2626"),
     ("Flood", "Flash flood, river overflow, or inundated roadway.", "#2563EB"),
-    ("Vehicular Accident", "Road crash, collision, or trapped motorists.", "#D97706"),
-    ("Medical", "Trauma, cardiac, or urgent medical rescue.", "#E11D48"),
-    ("Landslide", "Slope failure, mudslide, or rockfall blocking access.", "#EA580C"),
+    ("Vehicular Accident", "Road crash, collision, or trapped motorists.", "#EAB308"),
+    ("Medical", "Trauma, cardiac, or urgent medical rescue.", "#16A34A"),
+    ("Landslide", "Slope failure, mudslide, or rockfall blocking access.", "#7C3AED"),
 )
 
 SAMPLE_RESPONDERS: tuple[tuple[str, str, str, str], ...] = (

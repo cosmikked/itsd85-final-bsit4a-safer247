@@ -89,10 +89,8 @@ def test_incident_lifecycle_postgis_dispatch_and_t3_fallback(
         assert len(ranked) >= 5
         distances = [item["distance_meters"] for item in ranked]
         assert distances == sorted(distances)
-        # Dev DBs may hold extra auto-created responders (e.g. from phone tests), so only
-        # require that the seeded FIRE-01 unit is ranked, not that it is first.
-        fire_unit = next(item for item in ranked if item["call_sign"] == "FIRE-01")
-        fire_responder_id = fire_unit["responder_id"]
+        assert ranked[0]["call_sign"] == "FIRE-01"
+        fire_responder_id = ranked[0]["responder_id"]
 
         # 3. Simple Dispatch while rf-gateway is offline -> T3 graceful queued fallback
         def _offline_post(*_args: object, **_kwargs: object) -> object:
