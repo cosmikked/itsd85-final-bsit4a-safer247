@@ -23,7 +23,7 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 > The Android app now lives in `itsd85/mobile/` (radio layer copied once from the frozen `../mobile/`). M1–M6 below are tracked as increments in **Phase M** (M1 → M.2, M2 → M.5, M4 → M.7, M3 → M.9, M5 → M.10, M6 → M.11); tick them there, not here.
 
 - [ ] **M1** — Accept any 1–24 char `<TYPE_NAME>` on RX (currently dropped at `aprs-core/.../AprsRx.kt:97`); keep legacy aliases; unknown names show a neutral grey badge.
-- [ ] **M2** — Onboarding: scan `S247:1` QR + hidden "Enter call sign manually" fallback; remove hardcoded `Alpha-1` / `RPT-4A9K2M`.
+- [ ] **M2** — Onboarding: scan `S247:1` QR + secondary "No card? Enter call sign" fallback; remove hardcoded `Alpha-1` / `RPT-4A9K2M`.
 - [ ] **M3** — New Report: 6 tiles (5 baseline + `Other` free text); no photo/SSTV UI.
 - [ ] **M4** — Dispatch card + 1-tap ACK; label `S247` as "Command Center".
 - [ ] **M5** — Beacon screen (prototype S10): one-shot + repeat every 5 min for 15/30/60 min; keep listening between beacons.
@@ -159,14 +159,14 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [x] **M.2 — M1 type names in `aprs-core`:** `IncidentReport` carries a validated 1–24 char name; legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases kept; RX no longer drops unknown names; TX sends full baseline names; unit tests + WAV round-trip.
 - [x] **M.3 — Length limits:** TX enforces `[QM]` ≤ 175 and `[IR]` ≤ 155 printable-ASCII chars via shared constants; unit tests.
 - [x] **M.4 — Design system:** `Theme.kt` tokens, bundled Inter (same as the web console) + IBM Plex Mono (SIL OFL), shared components, navigation skeleton, launcher icon.
-- [ ] **M.5 — M2 Onboarding:** CameraX + ZXing scan of `S247:1` (ZXing is a classical decoder, chosen over ML Kit because `AGENTS.md` §3 forbids ML models); quiet manual call-sign fallback; DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages. JVM tests: `CallSignTest`, `OnboardingQrTest`.
+- [x] **M.5 — M2 Onboarding:** CameraX + ZXing scan of `S247:1` (ZXing is a classical decoder, chosen over ML Kit because `AGENTS.md` §3 forbids ML models); manual call-sign fallback (a visible outlined "No card? Enter call sign" button, not a hidden link); DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages. JVM tests: `CallSignTest`, `OnboardingQrTest`. Screens redesigned from the Design canvas (2026-12): scan, wrong-QR, camera-off, manual entry, "You're set up", and the Setup screen (identity card, re-scan, Microphone and Notifications permissions).
 - [ ] **M.6 — Persistence + Feed + Report Detail:** Room feed; `ALL` / `REPORTS`; grey badge for unlisted types; `RadioViewModel` reshaped.
 - [ ] **M.7 — M4 Dispatch card + ACK:** pinned `DISPATCH <MY_CALL>:` card, 1-tap `ACK <RPT_CODE>`, `S247` shown as **Command Center**.
 - [ ] **M.8 — Quick Message + Sending screen:** 175-char counter, real encoder preview, ~4 s Sending state.
-- [ ] **M.9 — M3 New Report:** 6 tiles (5 baseline + `Other`), description ≤ 155, GPS auto-attached via `LocationManager`, location permission + `microphone|location` service type, real `AprsTx.generateReportId()`.
+- [ ] **M.9 — M3 New Report:** 6 tiles (5 baseline + `Other`), description ≤ 155, GPS auto-attached via `LocationManager`, location permission + `microphone|location` service type, real `AprsTx.generateReportId()`; add the **Location** row to Setup's permissions list.
 - [ ] **M.10 — M5 Beacon:** one-shot + repeat every 5 min for 15/30/60 min; keeps listening between beacons.
 - [ ] **M.11 — M6 Retransmit:** own message/report with **Sent** + **Retransmit**.
-- [ ] **M.12 — Find + Setup:** search/filters over Room; Setup shows call sign, re-scan to change.
+- [ ] **M.12 — Find:** search/filters over Room. (The Setup screen — call sign, re-scan, permissions — was built in M.5.)
 - [ ] **M.13 — Lock-screen notification** polish.
 - [ ] **M.14 — Wrap-up:** README license credits (javAX25 GPL-2.0-or-later, ZXing and CameraX Apache-2.0, Room, DataStore, navigation-compose, Inter and IBM Plex Mono SIL OFL); Phase 6 checklist updated.
 
