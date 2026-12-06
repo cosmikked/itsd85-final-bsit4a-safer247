@@ -53,6 +53,30 @@ import com.safer247.mobile.ui.theme.IncidentColors
 import com.safer247.mobile.ui.theme.SaferColors
 import com.safer247.mobile.ui.theme.SaferDimens
 import com.safer247.mobile.ui.theme.SaferType
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.safer247.mobile.ui.components.SaferIcon
+import com.safer247.mobile.ui.components.SaferIcons
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -79,6 +103,28 @@ fun FeedScreen(
     val reports: List<MessageEntity>? by store.reports.collectAsState(initial = null)
     var tab by rememberSaveable { mutableStateOf(FeedTab.All) }
 
+    // Messages that arrived while this screen is open are shown as "new" for a few seconds. What is
+    // already in the database when the screen opens is not new.
+    val fresh = remember { mutableStateListOf<Long>() }
+    var knownNewestId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(all) {
+        val list = all ?: return@LaunchedEffect
+        val known = knownNewestId
+        val newest = list.maxOfOrNull { it.id } ?: 0L
+        if (known == null) {
+            knownNewestId = newest
+        } else if (newest > known) {
+            fresh.addAll(list.filter { it.id > known }.map { it.id })
+            knownNewestId = newest
+        }
+    }
+    LaunchedEffect(fresh.size) {
+        if (fresh.isNotEmpty()) {
+            delay(NEW_HIGHLIGHT_MS)
+            fresh.clear()
+        }
+    }
+
     val listening = rxState is RxState.Listening || rxState is RxState.MutedForTx
     // Half-duplex channel: say plainly when someone else is on the air (do not talk over them) or
     // when we are. "Busy" only means a carrier tone is being heard right now.
@@ -102,20 +148,8 @@ fun FeedScreen(
             when {
                 rows == null -> Unit
                 rows.isEmpty() -> EmptyFeed(tab = tab, listening = listening)
-                else -> {
-                    val now = Instant.now()
-                    val zone = ZoneId.systemDefault()
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        items(rows, key = { it.id }) { message ->
-                            val stamp = formatStamp(Instant.ofEpochMilli(message.receivedAtMillis), now, zone)
-                            if (message.isReport) {
-                                ReportRow(message, stamp, onClick = { onOpenReport(message.id) })
-                            } else {
-                                QuickMessageRow(message, stamp)
-                            }
-                        }
-                    }
-                }
+                // A separate list per tab, so each keeps its own scroll position and "new" count.
+                else -> key(tab) { FeedList(rows, fresh, onOpenReport) }
             }
         }
 
@@ -130,6 +164,100 @@ fun FeedScreen(
             SecondaryButton("REPORT", onClick = onNewReport, modifier = Modifier.widthIn(min = 100.dp))
         }
     }
+}
+
+/** How long a just-arrived message stays highlighted, before it fades back to a normal row. */
+private const val NEW_HIGHLIGHT_MS = 3_000L
+
+/**
+ * The message list. Newest is at the top. If the responder has scrolled down to read older
+ * messages, a new arrival must not move the list under their thumb, so a blue "N new messages" pill
+ * appears at the top instead; tapping it jumps to the newest. If they are at the top, the list
+ * simply shows the new message.
+ */
+@Composable
+private fun FeedList(
+    rows: List<MessageEntity>,
+    fresh: List<Long>,
+    onOpenReport: (Long) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val newestId = rows.firstOrNull()?.id ?: 0L
+
+    // "At the top" is decided when a scroll ends, not by looking at the list after a new row is
+    // inserted (an insertion can shift the list without the user having scrolled anywhere).
+    var atTop by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .filter { !it }
+            .collect { atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+    }
+
+    // Everything newer than this id counts as "not seen yet" while the user is scrolled away.
+    var seenId by remember { mutableLongStateOf(newestId) }
+    LaunchedEffect(newestId, atTop) {
+        if (atTop) {
+            seenId = newestId
+            listState.scrollToItem(0) // keep the newest message in view
+        }
+    }
+    val unseen = if (atTop) 0 else rows.count { it.id > seenId }
+
+    val now = Instant.now()
+    val zone = ZoneId.systemDefault()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
+            items(rows, key = { it.id }) { message ->
+                val stamp = formatStamp(Instant.ofEpochMilli(message.receivedAtMillis), now, zone)
+                val isNew = message.id in fresh
+                if (message.isReport) {
+                    ReportRow(message, stamp, isNew, onClick = { onOpenReport(message.id) })
+                } else {
+                    QuickMessageRow(message, stamp, isNew)
+                }
+            }
+        }
+        if (unseen > 0) {
+            val label = if (unseen == 1) "1 new message" else "$unseen new messages"
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 12.dp)
+                    .shadow(6.dp, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(SaferColors.Accent)
+                    .clickable(role = Role.Button, onClickLabel = "Go to the newest message") {
+                        scope.launch { listState.animateScrollToItem(0) }
+                    }
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SaferIcon(SaferIcons.ChevronRight, SaferColors.White, Modifier.rotate(-90f), 18.dp)
+                Text(label, style = SaferType.RowTitle.copy(fontSize = 14.sp), color = SaferColors.White)
+            }
+        }
+    }
+}
+
+/** Blue wash that is visible while a message is new and fades out over 0.6 s when it is not. */
+@Composable
+private fun newMessageWash(isNew: Boolean): Color {
+    val color by animateColorAsState(
+        targetValue = if (isNew) SaferColors.Accent.copy(alpha = 0.14f) else SaferColors.Accent.copy(alpha = 0f),
+        animationSpec = tween(durationMillis = 600),
+        label = "new-message-wash"
+    )
+    return color
+}
+
+/** Small `NEW` marker so the state is also readable without colour. */
+@Composable
+private fun NewMarker() {
+    Text("NEW", style = SaferType.SectionLabel, color = SaferColors.Accent)
 }
 
 /** `ALL` and `REPORTS` (with a red count of reports). A 2.5 dp bar marks the selected tab. */
@@ -175,11 +303,13 @@ private fun FeedTabs(selected: FeedTab, reportCount: Int, onSelect: (FeedTab) ->
 
 /** Chatter: sender, the text, the time, on one row (prototype S1). Not tappable. */
 @Composable
-private fun QuickMessageRow(message: MessageEntity, stamp: String) {
+private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolean) {
+    val wash = newMessageWash(isNew)
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(wash)
                 .padding(horizontal = SaferDimens.Gutter, vertical = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
@@ -191,7 +321,10 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String) {
                 modifier = Modifier.widthIn(min = 50.dp, max = 92.dp)
             )
             Text(message.body, style = SaferType.Body, color = SaferColors.Ink, modifier = Modifier.weight(1f))
-            Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
+                if (isNew) NewMarker()
+            }
         }
         HorizontalDivider(color = SaferColors.Hairline)
     }
@@ -202,7 +335,8 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String) {
  * `sender  ·  report ID` underneath (prototype S1). Tapping opens Report Detail.
  */
 @Composable
-private fun ReportRow(message: MessageEntity, stamp: String, onClick: () -> Unit) {
+private fun ReportRow(message: MessageEntity, stamp: String, isNew: Boolean, onClick: () -> Unit) {
+    val wash = newMessageWash(isNew)
     val typeName = message.typeName.orEmpty()
     val colors = IncidentColors.forName(typeName)
     Column {
@@ -212,6 +346,7 @@ private fun ReportRow(message: MessageEntity, stamp: String, onClick: () -> Unit
                 .height(IntrinsicSize.Min)
                 .background(SaferColors.White)
                 .background(colors.fill.copy(alpha = 0.06f))
+                .background(wash)
                 .clickable(role = Role.Button, onClickLabel = "Open report", onClick = onClick)
         ) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(colors.fill))
@@ -221,6 +356,10 @@ private fun ReportRow(message: MessageEntity, stamp: String, onClick: () -> Unit
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     TypeBadge(typeName, modifier = Modifier.weight(1f))
+                    if (isNew) {
+                        NewMarker()
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
                 }
                 Text(message.body, style = SaferType.BodyLarge, color = SaferColors.Ink)
