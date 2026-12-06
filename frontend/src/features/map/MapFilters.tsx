@@ -152,7 +152,7 @@ export function MapFilters({ values, types, teams, onChange, onReset, onFit, onR
             </div>
           </Section>
           <p className="text-xs text-muted-foreground">
-            Fill = type. Solid outline = open. Ring = dispatched. Faded = closed. Dashed line = dispatch link.
+            Fill = type. Solid outline = open. Ring = dispatched. Faded = closed. Amber dashed line = dispatch link.
           </p>
         </div>
       )}
@@ -166,7 +166,9 @@ export function MapFilters({ values, types, teams, onChange, onReset, onFit, onR
       </div>
       {values.res !== "0" && (
         <div className="flex flex-col gap-4 border-l-2 pl-3">
-          <p className="text-xs text-muted-foreground">Dark pins are responders. Hover or tap a pin for its call sign.</p>
+          <p className="text-xs text-muted-foreground">
+            Dark pins are responders. Blue line = beacon trail. Hover or tap a pin for its call sign.
+          </p>
           {teams.length > 0 && (
             <Section title="Team">
               <div className="flex flex-wrap gap-1.5">

@@ -1,5 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
+import markCrimsonUrl from "@/assets/safer247-mark-crimson.svg";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,7 +42,10 @@ export function OnboardingQrDialog({ responder, onClose }: Props) {
         )}
         {qr.data && responder && (
           <div className="print-area mx-auto flex w-full max-w-xs flex-col items-center gap-3 rounded-lg border bg-white p-6 text-center">
-            <p className="text-xs font-semibold tracking-widest text-neutral-500 uppercase">SAFER 247 · Responder</p>
+            <div className="flex items-center gap-1.5">
+              <img src={markCrimsonUrl} alt="" aria-hidden className="size-4 shrink-0" />
+              <p className="text-xs font-semibold tracking-widest text-neutral-500 uppercase">SAFER 247 · Responder</p>
+            </div>
             <QRCodeSVG value={qr.data.qr_text} size={224} level="M" marginSize={2} />
             <p className="tabular text-2xl font-bold">{responder.call_sign}</p>
             <p className="text-sm text-neutral-700">

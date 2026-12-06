@@ -11,7 +11,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PasswordField, validatePassword } from "@/features/admin/users/PasswordField";
+import { PasswordField } from "@/features/admin/users/PasswordField";
+import { validatePassword } from "@/features/admin/users/password";
 import { api, ApiClientError } from "@/lib/api";
 import type { Role, UserAccount } from "@/types/api";
 

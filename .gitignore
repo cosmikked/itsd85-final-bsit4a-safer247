@@ -19,6 +19,7 @@ htmlcov/
 
 # Node / Frontend Build Artifacts
 node_modules/
+.vite/
 frontend/dist/
 dist/
 build/

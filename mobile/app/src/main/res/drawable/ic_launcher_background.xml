@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crimson vertical gradient (#D92B4C -> #A81B36) matching design/logo/svg/safer247-icon.svg. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="#A81B36"
+        android:startColor="#D92B4C"
+        android:type="linear" />
+</shape>

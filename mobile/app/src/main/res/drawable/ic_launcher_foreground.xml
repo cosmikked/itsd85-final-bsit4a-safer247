@@ -1,37 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Launcher icon foreground: a transmitter dot with three radio-wave arcs, drawn inside the
-    66 x 66 dp safe zone of the 108 x 108 dp adaptive icon canvas. Also used as the monochrome
-    layer for Android 13+ themed icons.
+    Launcher icon foreground (from design/logo/svg/safer247-adaptive-foreground.svg):
+    white map pin with symmetric radio waves scaled to 0.74 inside the 66 x 66 dp adaptive safe zone.
+    Also used as the monochrome layer for Android 13+ themed icons.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
 
-    <!-- Transmitter dot -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M31,72 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.74"
+        android:scaleY="0.74">
 
-    <!-- Three arcs, quarter circles centred on the dot -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M36,54 A18,18 0 0 1 54,72"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="6" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M36,42 A30,30 0 0 1 66,72"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="6" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M36,30 A42,42 0 0 1 78,72"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="6" />
+        <!-- Symmetric radio-wave arcs -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M358.65,143.87 A134.0,134.0 0 0,1 358.65,316.13 M153.35,316.13 A134.0,134.0 0 0,1 153.35,143.87 M408.54,127.11 A184.0,184.0 0 0,1 408.54,332.89 M103.46,332.89 A184.0,184.0 0 0,1 103.46,127.11"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="30" />
+
+        <!-- Map pin with circular cutout -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M256.00,392.00 L184.17,273.56 A84.0,84.0 0 1,1 327.83,273.56 Z M224.00,230.00 a32.0,32.0 0 1,0 64.00,0 a32.0,32.0 0 1,0 -64.00,0 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6" />
+    </group>
 </vector>

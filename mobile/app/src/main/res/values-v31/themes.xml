@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch splash theme (Android 12+): native SplashScreen API with the app's light canvas
+         and the updated @mipmap/ic_launcher adaptive icon centered automatically. -->
+    <style name="Theme.Safer247.Starting" parent="Theme.Safer247">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+    </style>
+</resources>

@@ -1,12 +1,27 @@
 import "leaflet/dist/leaflet.css";
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip } from "react-leaflet";
+import L from "leaflet";
+import { useEffect, useMemo } from "react";
+import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { formatDateTime } from "@/lib/format";
 import type { ResponderLocationItem } from "@/types/api";
 
-/** Beacon trail: newest fix in crimson, older fixes small and grey, joined chronologically. */
+function FitTrail({ positions }: { positions: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (positions.length > 1) {
+      map.fitBounds(L.latLngBounds(positions), { padding: [32, 32], maxZoom: 15 });
+    } else if (positions[0]) {
+      map.setView(positions[0], 14);
+    }
+  }, [map, positions]);
+  return null;
+}
+
+/** Beacon trail: newest fix in crimson, older fixes blue waypoints, joined chronologically. */
 export default function TrailMap({ points }: { points: ResponderLocationItem[] }) {
   // API returns newest first; the line should run oldest → newest.
-  const chrono = [...points].reverse();
+  const chrono = useMemo(() => [...points].reverse(), [points]);
+  const positions = useMemo<[number, number][]>(() => chrono.map((p) => [p.lat, p.lng]), [chrono]);
   const latest = points[0];
   if (!latest) return null;
   return (
@@ -15,13 +30,14 @@ export default function TrailMap({ points }: { points: ResponderLocationItem[] }
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Polyline positions={chrono.map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ color: "#62666d", weight: 2 }} />
+      <Polyline positions={positions} pathOptions={{ color: "#ffffff", weight: 6, opacity: 0.85 }} />
+      <Polyline positions={positions} pathOptions={{ color: "#0284c7", weight: 3.5, opacity: 0.9 }} />
       {chrono.slice(0, -1).map((p) => (
         <CircleMarker
           key={p.id}
           center={[p.lat, p.lng]}
-          radius={3}
-          pathOptions={{ color: "#62666d", fillColor: "#62666d", fillOpacity: 1, weight: 1 }}
+          radius={4}
+          pathOptions={{ color: "#ffffff", fillColor: "#0284c7", fillOpacity: 0.95, weight: 1.5 }}
         >
           <Tooltip>{formatDateTime(p.recorded_at)}</Tooltip>
         </CircleMarker>
@@ -35,6 +51,7 @@ export default function TrailMap({ points }: { points: ResponderLocationItem[] }
           Latest
         </Tooltip>
       </CircleMarker>
+      <FitTrail positions={positions} />
     </MapContainer>
   );
 }

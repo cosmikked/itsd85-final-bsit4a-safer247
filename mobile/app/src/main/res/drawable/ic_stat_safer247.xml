@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Status-bar icon (white only, as Android requires): a transmitter dot with radio-wave arcs, the same
-    shape as the Beacon tab icon and the launcher icon.
+    Status-bar notification icon (white monochrome, as Android requires):
+    map pin with symmetric radio waves matching design/logo/svg/safer247-mark-white.svg.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M358.65,143.87 A134.0,134.0 0 0,1 358.65,316.13 M153.35,316.13 A134.0,134.0 0 0,1 153.35,143.87 M408.54,127.11 A184.0,184.0 0 0,1 408.54,332.89 M103.46,332.89 A184.0,184.0 0 0,1 103.46,127.11"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="36" />
+
     <path
         android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M256.00,392.00 L184.17,273.56 A84.0,84.0 0 1,1 327.83,273.56 Z M224.00,230.00 a32.0,32.0 0 1,0 64.00,0 a32.0,32.0 0 1,0 -64.00,0 Z"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="2"
-        android:pathData="M10.2,12a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M7.8,7.8a6,6 0,0 0,0 8.4M16.2,7.8a6,6 0,0 1,0 8.4M4.9,4.9a10,10 0,0 0,0 14.2M19.1,4.9a10,10 0,0 1,0 14.2" />
+        android:strokeWidth="6" />
 </vector>

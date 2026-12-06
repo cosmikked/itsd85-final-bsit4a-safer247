@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rounded crimson gradient app tile (from design/logo/svg/safer247-icon.svg) used by the
+    API 26–30 launch splash screen layer-list.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <path android:pathData="M112,0 L400,0 A112,112 0 0,1 512,112 L512,400 A112,112 0 0,1 400,512 L112,512 A112,112 0 0,1 0,400 L0,112 A112,112 0 0,1 112,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#A81B36"
+                android:endX="256"
+                android:endY="512"
+                android:startColor="#D92B4C"
+                android:startX="256"
+                android:startY="0"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M358.65,143.87 A134.0,134.0 0 0,1 358.65,316.13 M153.35,316.13 A134.0,134.0 0 0,1 153.35,143.87 M408.54,127.11 A184.0,184.0 0 0,1 408.54,332.89 M103.46,332.89 A184.0,184.0 0 0,1 103.46,127.11"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="30" />
+
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M256.00,392.00 L184.17,273.56 A84.0,84.0 0 1,1 327.83,273.56 Z M224.00,230.00 a32.0,32.0 0 1,0 64.00,0 a32.0,32.0 0 1,0 -64.00,0 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6" />
+    </group>
+</vector>

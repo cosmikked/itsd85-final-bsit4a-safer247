@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Safer247" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Launch splash theme (API 26–30): shows the SAFER 247 tile on the app's light canvas. -->
+    <style name="Theme.Safer247.Starting" parent="Theme.Safer247">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
 </resources>
