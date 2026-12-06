@@ -7,6 +7,7 @@ import EditIncidentPage from "@/features/incidents/form/EditIncidentPage";
 import NewIncidentPage from "@/features/incidents/form/NewIncidentPage";
 import IncidentsPage from "@/features/incidents/IncidentsPage";
 import MapPage from "@/features/map/MapPage";
+import ChannelsPage from "@/features/channels/ChannelsPage";
 import MessagingPage from "@/features/messaging/MessagingPage";
 import ResponderDetailPage from "@/features/responders/ResponderDetailPage";
 import ResponderDirectoryPage from "@/features/responders/ResponderDirectoryPage";
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "/", element: <DashboardPage /> },
           { path: "/map", element: <MapPage /> },
+          { path: "/channels", element: <ChannelsPage /> },
           { path: "/messaging", element: <MessagingPage /> },
           { path: "/responders", element: <ResponderDirectoryPage /> },
           { path: "/responders/:id", element: <ResponderDetailPage /> },

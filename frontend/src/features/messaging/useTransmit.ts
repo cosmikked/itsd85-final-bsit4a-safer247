@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { api, ApiClientError } from "@/lib/api";
 import { playWavBase64 } from "@/lib/tx-audio";
-import type { MessageTxResponse } from "@/types/api";
+import type { MessageDetail, MessageTxResponse } from "@/types/api";
 
 export interface TxNotice {
   tone: "success" | "warning" | "error";
@@ -21,13 +21,13 @@ export interface SendPayload {
  * Send or resend a broadcast, then play the returned AFSK audio through the speakers.
  * `busy` stays true until playback ends so two transmissions never overlap (half-duplex).
  */
-export function useTransmit(onSaved: () => void) {
+export function useTransmit(onSaved: (message: MessageDetail) => void) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<TxNotice | null>(null);
 
   const handle = useCallback(
     async (res: MessageTxResponse) => {
-      onSaved();
+      onSaved(res.message);
       const status = res.message.transmission_status;
       if (res.rf_gateway_offline || status === "queued") {
         setNotice({

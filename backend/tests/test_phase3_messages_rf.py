@@ -116,6 +116,61 @@ def test_messages_send_and_resend_with_t3_fallback(monkeypatch: pytest.MonkeyPat
                     db.commit()
 
 
+def test_messages_list_exclude_kind_hides_beacons_but_keeps_rows_without_a_kind() -> None:
+    cfg = get_settings()
+    client = _client()
+    headers = _auth_headers(client, cfg.seed_dispatcher_username, cfg.seed_dispatcher_password)
+
+    marker = f"exclude-kind-{uuid.uuid4().hex[:8]}"
+    now = datetime.now(UTC)
+    rows = [
+        Message(
+            direction="incoming",
+            body=f"{marker} beacon",
+            decoded_payload={"kind": "beacon"},
+            transmission_status="received",
+            received_at=now,
+        ),
+        Message(
+            direction="incoming",
+            body=f"{marker} chat",
+            decoded_payload={"kind": "quick_message"},
+            transmission_status="received",
+            received_at=now,
+        ),
+        Message(
+            direction="incoming",
+            body=f"{marker} no kind",
+            decoded_payload=None,
+            transmission_status="received",
+            received_at=now,
+        ),
+    ]
+    with get_session_factory()() as db:
+        db.add_all(rows)
+        db.commit()
+        ids = [r.id for r in rows]
+    try:
+        everything = client.get(f"/api/v1/messages?q={marker}", headers=headers)
+        assert everything.status_code == 200
+        assert everything.json()["meta"]["total"] == 3
+
+        filtered = client.get(
+            f"/api/v1/messages?q={marker}&exclude_kind=beacon,incident_report", headers=headers
+        )
+        assert filtered.status_code == 200
+        bodies = {m["body"] for m in filtered.json()["data"]}
+        assert bodies == {f"{marker} chat", f"{marker} no kind"}
+        assert filtered.json()["meta"]["total"] == 2
+    finally:
+        with get_session_factory()() as db:
+            for message_id in ids:
+                msg = db.get(Message, message_id)
+                if msg is not None:
+                    db.delete(msg)
+            db.commit()
+
+
 def test_rf_audio_ingest_s247_filter_dedup_ack_and_inactive_flags(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

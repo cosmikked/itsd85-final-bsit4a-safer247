@@ -35,3 +35,5 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+_legacy-js/

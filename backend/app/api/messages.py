@@ -187,9 +187,24 @@ def list_messages(
     sender_responder_id: Annotated[uuid.UUID | None, Query()] = None,
     date_from: Annotated[datetime | None, Query()] = None,
     date_to: Annotated[datetime | None, Query()] = None,
+    exclude_kind: Annotated[
+        str | None,
+        Query(
+            max_length=100,
+            description=(
+                "Comma-separated packet kinds to leave out "
+                "(`beacon`, `quick_message`, `incident_report`), e.g. `beacon,incident_report`."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """List incoming and outgoing APRS messages with filtering, search, and sorting."""
     filters = []
+    kinds = [k.strip() for k in (exclude_kind or "").split(",") if k.strip()]
+    if kinds:
+        # Rows with no stored kind must stay visible, so test for NULL explicitly.
+        kind_col = Message.decoded_payload["kind"].astext
+        filters.append(or_(kind_col.is_(None), kind_col.notin_(kinds)))
     if direction is not None:
         filters.append(Message.direction == direction)
     if transmission_status is not None:
