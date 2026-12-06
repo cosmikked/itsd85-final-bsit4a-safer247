@@ -14,7 +14,8 @@ export function AppShell() {
         <TooltipProvider>
           <SidebarProvider>
             <AppSidebar />
-            <SidebarInset>
+            {/* min-w-0: wide content must wrap or scroll inside the page, never widen it past the sidebar. */}
+            <SidebarInset className="min-w-0">
               <Header />
               <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
                 <Outlet />

@@ -40,7 +40,7 @@ export function MessageDetailDialog({ messageId, busy, onClose, onResend }: Prop
               </span>
             </div>
 
-            <p className="rounded-md border bg-muted/40 p-3 break-words whitespace-pre-wrap">{data.body}</p>
+            <p className="rounded-md border bg-muted/40 p-3 wrap-anywhere whitespace-pre-wrap">{data.body}</p>
 
             {data.lat !== null && data.lng !== null && (
               <p className="tabular text-xs text-muted-foreground">

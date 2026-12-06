@@ -52,7 +52,7 @@ function IncomingBubble({ m, onOpen }: { m: Message; onOpen: (id: string) => voi
           type="button"
           onClick={() => onOpen(m.id)}
           aria-label={`Message from ${m.sender_call_sign ?? "unknown sender"}: ${m.body}. Open details`}
-          className="rounded-lg rounded-bl-sm bg-muted px-3 py-2 text-left text-sm break-words whitespace-pre-wrap hover:bg-muted/70"
+          className="rounded-lg rounded-bl-sm bg-muted px-3 py-2 text-left text-sm wrap-anywhere whitespace-pre-wrap hover:bg-muted/70"
         >
           {m.body}
         </button>
@@ -79,7 +79,7 @@ function OutgoingBubble({
         type="button"
         onClick={() => onOpen(m.id)}
         aria-label={`Your message: ${m.body}. Open details`}
-        className="max-w-[85%] rounded-lg rounded-br-sm border border-primary/20 bg-primary-soft px-3 py-2 text-left text-sm break-words whitespace-pre-wrap text-on-primary-soft hover:bg-primary-soft/70"
+        className="max-w-[85%] rounded-lg rounded-br-sm border border-primary/20 bg-primary-soft px-3 py-2 text-left text-sm wrap-anywhere whitespace-pre-wrap text-on-primary-soft hover:bg-primary-soft/70"
       >
         {m.body}
       </button>
