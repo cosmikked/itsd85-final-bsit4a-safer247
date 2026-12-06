@@ -1,0 +1,24 @@
+:80 {
+	# OWASP baseline security headers (Q4).
+	# Permissions-Policy allows same-origin microphone & geolocation for the acoustic RF bridge.
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(self), geolocation=(self), camera=()"
+		-Server
+	}
+
+	# Route all backend REST, OpenAPI docs, health, and SSE traffic to FastAPI.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# Flush immediately so Server-Sent Events (/api/v1/rf/events) stream without buffering.
+			flush_interval -1
+		}
+	}
+
+	# Route everything else to the Nginx static React SPA.
+	handle {
+		reverse_proxy web:80
+	}
+}

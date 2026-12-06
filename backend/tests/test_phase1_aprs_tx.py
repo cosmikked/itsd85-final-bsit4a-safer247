@@ -33,7 +33,10 @@ def test_roundtrip_quick_message_with_gps() -> None:
     tx = AprsTx(source="S247", destination="APRS", symbol="/-")
     rx = AprsRx()
 
-    payload = QuickMessagePayload(sender="Command Center", message="Ambulance en route to Halapitan")
+    payload = QuickMessagePayload(
+        sender="Command Center",
+        message="Ambulance en route to Halapitan",
+    )
     encoded = tx.encode_packet(payload, location=HQ_POINT, timestamp=FIXED_TS)
 
     assert encoded.info_field == (

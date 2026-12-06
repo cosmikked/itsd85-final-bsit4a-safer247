@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.models import Message, MessageTransmissionAttempt, User
-from app.radio import AprsTx, GeoPoint, QuickMessagePayload, SAFER247_NETWORK_SOURCE
+from app.radio import SAFER247_NETWORK_SOURCE, AprsTx, GeoPoint, QuickMessagePayload
 from app.radio.codecs.safer_tag import MAX_BODY_LENGTH, validate_ascii_line
 from app.services.qr_catalog import read_runtime_settings
 
