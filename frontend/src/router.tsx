@@ -8,6 +8,7 @@ import NewIncidentPage from "@/features/incidents/form/NewIncidentPage";
 import IncidentsPage from "@/features/incidents/IncidentsPage";
 import MapPage from "@/features/map/MapPage";
 import ChannelsPage from "@/features/channels/ChannelsPage";
+import TemplatesPage from "@/features/templates/TemplatesPage";
 import RfGatewayPage from "@/features/rfgateway/RfGatewayPage";
 import ResponderDetailPage from "@/features/responders/ResponderDetailPage";
 import ResponderDirectoryPage from "@/features/responders/ResponderDirectoryPage";
@@ -16,7 +17,6 @@ import LoginPage from "@/pages/LoginPage";
 import SettingsPage from "@/pages/SettingsPage";
 
 // Screens still to build (see BUILD_PHASES.md Phase 4) point at <ComingSoon />.
-const placeholders = ["/templates"];
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -30,6 +30,7 @@ export const router = createBrowserRouter([
           { path: "/map", element: <MapPage /> },
           { path: "/channels", element: <ChannelsPage /> },
           { path: "/rf-gateway", element: <RfGatewayPage /> },
+          { path: "/templates", element: <TemplatesPage /> },
           { path: "/messaging", element: <Navigate to="/channels" replace /> },
           { path: "/responders", element: <ResponderDirectoryPage /> },
           { path: "/responders/:id", element: <ResponderDetailPage /> },
@@ -37,7 +38,6 @@ export const router = createBrowserRouter([
           { path: "/incidents/new", element: <NewIncidentPage /> },
           { path: "/incidents/:id/edit", element: <EditIncidentPage /> },
           { path: "/incidents/:id", element: <IncidentDetailPage /> },
-          ...placeholders.map((path) => ({ path, element: <ComingSoon /> })),
           { path: "/settings", element: <SettingsPage /> },
           {
             element: <RequireRole role="admin" />,

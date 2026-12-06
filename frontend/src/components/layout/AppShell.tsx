@@ -3,6 +3,7 @@ import { EventsProvider } from "@/events/EventsProvider";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { Header } from "@/components/layout/Header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export function AppShell() {
@@ -18,6 +19,7 @@ export function AppShell() {
             </main>
           </SidebarInset>
         </SidebarProvider>
+        <Toaster />
       </TooltipProvider>
     </EventsProvider>
   );
