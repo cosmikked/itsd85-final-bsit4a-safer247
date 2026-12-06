@@ -11,6 +11,11 @@ export interface AuthUser {
   created_at: string;
 }
 
+/** A web account as returned by the admin `/users` endpoints. */
+export interface UserAccount extends AuthUser {
+  updated_at: string;
+}
+
 export interface TokenResponse {
   access_token: string;
   refresh_token: string;

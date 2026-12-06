@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Plus, QrCode, Search } from "lucide-react";
+import { Check, Plus, QrCode, Search } from "lucide-react";
 import { useAuth } from "@/auth/context";
 import { FilterSelect } from "@/components/FilterSelect";
+import { PaginationBar } from "@/components/PaginationBar";
+import { SortHead } from "@/components/SortHead";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,34 +22,6 @@ import type { ResponderFull } from "@/types/api";
 
 const KEYS = ["q", "reg", "active", "sort", "page"] as const;
 const PAGE_SIZE = 20;
-
-function SortHead({
-  field,
-  label,
-  sort,
-  onSort,
-}: {
-  field: string;
-  label: string;
-  sort: string;
-  onSort: (f: string) => void;
-}) {
-  const active = sort === field || sort === `-${field}`;
-  const desc = sort === `-${field}`;
-  const Icon = !active ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
-  return (
-    <TableHead aria-sort={!active ? "none" : desc ? "descending" : "ascending"}>
-      <button
-        type="button"
-        onClick={() => onSort(field)}
-        className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted"
-      >
-        {label}
-        <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-      </button>
-    </TableHead>
-  );
-}
 
 export default function ResponderDirectoryPage() {
   const { user } = useAuth();
@@ -241,34 +215,7 @@ export default function ResponderDirectoryPage() {
         </Card>
       )}
 
-      {meta && meta.total > 0 && (
-        <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-2">
-          <p className="tabular text-xs text-muted-foreground" aria-live="polite">
-            {(meta.page - 1) * meta.limit + 1}–{Math.min(meta.page * meta.limit, meta.total)} of {meta.total}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={meta.page <= 1}
-              onClick={() => update({ page: String(meta.page - 1) })}
-            >
-              Previous
-            </Button>
-            <span className="tabular text-xs">
-              Page {meta.page} of {meta.total_pages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={meta.page >= meta.total_pages}
-              onClick={() => update({ page: String(meta.page + 1) })}
-            >
-              Next
-            </Button>
-          </div>
-        </nav>
-      )}
+      {meta && <PaginationBar meta={meta} onPage={(p) => update({ page: String(p) })} />}
 
       <ResponderFormDialog
         open={formOpen}
