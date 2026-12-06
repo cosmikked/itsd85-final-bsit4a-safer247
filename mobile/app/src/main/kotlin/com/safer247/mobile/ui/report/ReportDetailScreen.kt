@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,12 @@ import androidx.compose.ui.unit.sp
 import com.safer247.mobile.data.MessageEntity
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.data.TxStatus
+import com.safer247.mobile.radio.Retransmit
 import com.safer247.mobile.ui.components.AppBar
+import com.safer247.mobile.ui.components.RetransmitControls
+import com.safer247.mobile.ui.components.SaferToast
+import com.safer247.mobile.ui.components.TxStatusNote
+import com.safer247.mobile.ui.formatClock
 import com.safer247.mobile.ui.components.PrimaryButton
 import com.safer247.mobile.ui.components.SecondaryButton
 import com.safer247.mobile.ui.formatCoordinates
@@ -67,25 +73,32 @@ fun ReportDetailScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(SaferColors.Screen)) {
-        AppBar(title = "Report", onBack = onBack)
-        HorizontalDivider(color = SaferColors.Hairline)
-        val row = report
-        when {
-            !loaded -> Unit
-            row == null -> Text(
-                "This report is no longer on this phone.",
-                style = SaferType.Body,
-                color = SaferColors.Grey700,
-                modifier = Modifier.padding(SaferDimens.Gutter)
-            )
-            else -> ReportBody(row, onReply)
+    Box(Modifier.fillMaxSize().background(SaferColors.Screen)) {
+        Column(Modifier.fillMaxSize()) {
+            AppBar(title = "Report", onBack = onBack)
+            HorizontalDivider(color = SaferColors.Hairline)
+            val row = report
+            when {
+                !loaded -> Unit
+                row == null -> Text(
+                    "This report is no longer on this phone.",
+                    style = SaferType.Body,
+                    color = SaferColors.Grey700,
+                    modifier = Modifier.padding(SaferDimens.Gutter)
+                )
+                else -> ReportBody(row, store, onReply)
+            }
         }
+        SaferToast(
+            visible = report?.outgoing == true && report?.txStatus == TxStatus.SENDING,
+            text = "Sending…",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp)
+        )
     }
 }
 
 @Composable
-private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
+private fun ColumnScope.ReportBody(row: MessageEntity, store: MessageStore, onReply: () -> Unit) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val colors = IncidentColors.forName(row.typeName.orEmpty())
@@ -128,8 +141,13 @@ private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
                 }
             )
         }
+        if (row.outgoing) {
+            val at = Instant.ofEpochMilli(row.receivedAtMillis)
+            DetailRow("ATTEMPTS", "${row.attempts} · ${formatClock(at, zone)}", mono = true)
+        }
         DetailRow("POSITION", position ?: "No position sent", mono = position != null)
         DetailRow("REPORT ID", row.reportId ?: "-", mono = true)
+        if (row.outgoing) TxStatusNote(row.txStatus)
     }
 
     Column(
@@ -139,9 +157,11 @@ private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
             .padding(horizontal = SaferDimens.Gutter, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Replying to your own report makes no sense; the Sent + Retransmit screen for it comes in M.11.
+        // Replying to your own report makes no sense: you can send it again instead.
         if (!row.outgoing) {
             PrimaryButton("REPLY ON CHANNEL", onClick = onReply, modifier = Modifier.fillMaxWidth())
+        } else if (Retransmit.payloadFor(row) != null) {
+            RetransmitControls(row = row, store = store)
         }
         if (position != null) {
             SecondaryButton(
@@ -158,7 +178,7 @@ private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, mono: Boolean = false) {
+internal fun DetailRow(label: String, value: String, mono: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Text(label, style = SaferType.SectionLabel, color = SaferColors.Grey600, modifier = Modifier.width(92.dp).padding(top = 3.dp))
         Text(

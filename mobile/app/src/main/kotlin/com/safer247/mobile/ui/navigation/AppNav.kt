@@ -37,6 +37,7 @@ import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.ui.beacon.BeaconScreen
 import com.safer247.mobile.ui.feed.FeedScreen
 import com.safer247.mobile.ui.message.QuickMessageScreen
+import com.safer247.mobile.ui.message.SentMessageScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
 import com.safer247.mobile.ui.onboarding.ManualScreen
 import com.safer247.mobile.ui.onboarding.ScanScreen
@@ -194,6 +195,7 @@ private fun AppNavHost(
                     dispatchState = dispatchState,
                     onFind = { nav.navigate(Routes.Find) },
                     onOpenReport = { id -> nav.navigate(Routes.reportDetail(id.toString())) },
+                    onOpenSent = { id -> nav.navigate(Routes.sentMessage(id.toString())) },
                     onQuickMessage = { nav.navigate(Routes.QuickMessage) },
                     onNewReport = {
                         clearReportDraft()
@@ -278,8 +280,11 @@ private fun AppNavHost(
                 }
             }
             composable(Routes.SentMessage) { e ->
-                Placeholder("Your message", "M.11", onBack = back) {
-                    Text("id = ${e.arguments?.getString("id")}", style = SaferType.Body)
+                val id = e.arguments?.getString("id")?.toLongOrNull()
+                if (id == null) {
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    SentMessageScreen(store = store, id = id, onBack = back)
                 }
             }
         }

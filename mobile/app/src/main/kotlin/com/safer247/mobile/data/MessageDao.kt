@@ -24,6 +24,10 @@ interface MessageDao {
     @Query("UPDATE messages SET txStatus = :status WHERE id = :id")
     suspend fun setTxStatus(id: Long, status: String)
 
+    /** A retransmit starts: the same row goes back to SENDING with the new attempt time and one more attempt. */
+    @Query("UPDATE messages SET txStatus = 'SENDING', receivedAtMillis = :at, attempts = attempts + 1 WHERE id = :id")
+    suspend fun restart(id: Long, at: Long)
+
     /** Any message still marked SENDING was cut off (the app was killed mid-send): it did not finish. */
     @Query("UPDATE messages SET txStatus = 'FAILED' WHERE txStatus = 'SENDING'")
     suspend fun failUnfinished()

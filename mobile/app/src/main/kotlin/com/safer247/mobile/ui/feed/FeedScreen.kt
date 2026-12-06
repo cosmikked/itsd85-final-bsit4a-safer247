@@ -103,6 +103,7 @@ fun FeedScreen(
     dispatchState: DispatchStateStore,
     onFind: () -> Unit,
     onOpenReport: (Long) -> Unit,
+    onOpenSent: (Long) -> Unit,
     onQuickMessage: () -> Unit,
     onNewReport: () -> Unit
 ) {
@@ -201,7 +202,7 @@ fun FeedScreen(
                 rows == null -> Unit
                 rows.isEmpty() -> EmptyFeed(tab = tab, listening = listening)
                 // A separate list per tab, so each keeps its own scroll position and "new" count.
-                else -> key(tab) { FeedList(rows, fresh, onOpenReport) }
+                else -> key(tab) { FeedList(rows, fresh, onOpenReport, onOpenSent) }
             }
         }
 
@@ -234,7 +235,8 @@ private const val NEW_HIGHLIGHT_MS = 3_000L
 private fun FeedList(
     rows: List<MessageEntity>,
     fresh: List<Long>,
-    onOpenReport: (Long) -> Unit
+    onOpenReport: (Long) -> Unit,
+    onOpenSent: (Long) -> Unit
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -273,7 +275,7 @@ private fun FeedList(
                 if (message.isReport) {
                     ReportRow(message, stamp, isNew, onClick = { onOpenReport(message.id) })
                 } else {
-                    QuickMessageRow(message, stamp, isNew)
+                    QuickMessageRow(message, stamp, isNew, onOpenSent = { onOpenSent(message.id) })
                 }
             }
         }
@@ -362,12 +364,13 @@ private fun FeedTabs(selected: FeedTab, reportCount: Int, onSelect: (FeedTab) ->
 
 /**
  * One chatter row: heard on the radio (sender, text, time on one line, prototype S1) or sent by this
- * phone (the own-message layout below). Not tappable.
+ * phone (the own-message layout below). A message heard on the radio is not tappable; your own opens
+ * "Your message" (Sent + Retransmit).
  */
 @Composable
-private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolean) {
+private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolean, onOpenSent: () -> Unit) {
     if (message.outgoing) {
-        OwnMessageRow(message, stamp)
+        OwnMessageRow(message, stamp, onOpenSent)
         return
     }
     val wash = newMessageWash(isNew)
@@ -403,8 +406,8 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolea
  * background, is what sets your own messages apart from everything you heard.
  */
 @Composable
-private fun OwnMessageRow(message: MessageEntity, stamp: String) {
-    Column {
+private fun OwnMessageRow(message: MessageEntity, stamp: String, onClick: () -> Unit) {
+    Column(Modifier.clickable(role = Role.Button, onClickLabel = "Open your message", onClick = onClick)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Row(
                 modifier = Modifier
@@ -421,7 +424,7 @@ private fun OwnMessageRow(message: MessageEntity, stamp: String) {
                 ) {
                     Text("YOU", style = SaferType.CallSign, color = SaferColors.AccentTintInk)
                     Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
-                    TxStatusMarker(message.txStatus)
+                    OwnStatus(message.txStatus)
                 }
             }
             Box(Modifier.width(EDGE_BAR_WIDTH).fillMaxHeight().background(SaferColors.Accent))
@@ -440,6 +443,15 @@ private fun TxStatusMarker(status: String?) {
             SaferIcon(SaferIcons.Check, SaferColors.AllowedInk, size = 11.dp)
             Text("SENT", style = SaferType.SectionLabel, color = SaferColors.AllowedInk)
         }
+    }
+}
+
+/** The status word plus a small `›`: your own rows open a detail screen (Sent + Retransmit). */
+@Composable
+private fun OwnStatus(status: String?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        TxStatusMarker(status)
+        SaferIcon(SaferIcons.ChevronRight, SaferColors.Grey700, size = 12.dp)
     }
 }
 
@@ -481,7 +493,7 @@ private fun ReportRow(message: MessageEntity, stamp: String, isNew: Boolean, onC
                         // A report you sent: who is in words, then how far it has got.
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("YOU", style = SaferType.CallSign, color = SaferColors.AccentTintInk)
-                            TxStatusMarker(message.txStatus)
+                            OwnStatus(message.txStatus)
                         }
                     } else {
                         Text(senderLabel(message.sender), style = SaferType.Meta, color = SaferColors.Grey600)

@@ -7,6 +7,7 @@ import com.safer247.aprs.afsk.ReceivedAprsPacket
 import com.safer247.aprs.afsk.RxState
 import com.safer247.aprs.protocol.GeoPoint
 import com.safer247.aprs.protocol.Payload
+import com.safer247.mobile.data.MessageEntity
 import com.safer247.mobile.data.MessageKind
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.data.TxStatus
@@ -141,6 +142,21 @@ object RadioRepository {
                 kind = MessageKind.REPORT, typeName = payload.typeName, reportId = payload.reportId
             )
         }
+
+    /**
+     * Sends [row] (a message or report this phone sent earlier) again: the same text and stored position, and
+     * for a report the same report ID. The same row goes back to SENDING with a new time and one more attempt,
+     * then SENT or FAILED; nothing is added to the Feed. Does nothing if a send is in progress or [row] is not
+     * something this phone sent.
+     */
+    fun retransmit(row: MessageEntity, store: MessageStore) {
+        val payload = Retransmit.payloadFor(row) ?: return
+        val fix = Retransmit.fixFor(row, System.currentTimeMillis())
+        launchSend(payload, fix, store) { at ->
+            store.recordRetransmit(row.id, at)
+            row.id
+        }
+    }
 
     /**
      * Plays one position beacon (`[BCN|<sender>]` carrying [fix], with the fix's own time) and returns when it

@@ -61,6 +61,9 @@ class MessageStore(private val dao: MessageDao) {
         return id
     }
 
+    /** A retransmit of row [id] is about to go out: SENDING again, time [at], one more attempt. */
+    suspend fun recordRetransmit(id: Long, at: Instant) = dao.restart(id, at.toEpochMilli())
+
     /** Records how a send ended: [TxStatus.SENT] or [TxStatus.FAILED]. */
     suspend fun markTx(id: Long, status: String) = dao.setTxStatus(id, status)
 

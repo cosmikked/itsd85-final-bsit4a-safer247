@@ -21,6 +21,12 @@ fun formatStamp(at: Instant, now: Instant, zone: ZoneId): String {
     return if (sameDay) clock else "${time.dayOfMonth} ${MONTHS[time.monthValue - 1]} $clock"
 }
 
+/** `14:09`: the time of day only, for a value that already sits next to a date. */
+fun formatClock(at: Instant, zone: ZoneId): String {
+    val time = at.atZone(zone)
+    return String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
+}
+
 /** Report Detail timestamp: always with the date, `14:09 · 18 SEP`. */
 fun formatDateTime(at: Instant, zone: ZoneId): String {
     val time = at.atZone(zone)
