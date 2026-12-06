@@ -8,7 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PasswordField, validatePassword } from "@/features/admin/users/PasswordField";
+import { PasswordField } from "@/features/admin/users/PasswordField";
+import { validatePassword } from "@/features/admin/users/password";
 import { api, ApiClientError } from "@/lib/api";
 import type { UserAccount } from "@/types/api";
 
