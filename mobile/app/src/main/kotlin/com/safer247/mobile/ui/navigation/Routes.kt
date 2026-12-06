@@ -8,7 +8,9 @@ package com.safer247.mobile.ui.navigation
  * notification (S12) is a notification, not a route.
  */
 object Routes {
-    const val Onboarding = "onboarding" // M.5
+    const val Onboarding = "onboarding" // M.5: scan the card (prototype O1)
+    const val OnboardingManual = "onboarding/manual" // M.5: type the call sign (O2)
+    const val OnboardingConfirm = "onboarding/confirm" // M.5: "You're set up" (O3)
     const val Feed = "feed" // M.6: ALL / REPORTS are tabs inside the feed, not routes
     const val Beacon = "beacon" // M.10
     const val Setup = "setup" // M.12

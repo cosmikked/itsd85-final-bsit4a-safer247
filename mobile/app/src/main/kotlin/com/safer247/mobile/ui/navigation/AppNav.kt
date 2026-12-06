@@ -4,6 +4,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,15 +18,29 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.safer247.mobile.identity.Identity
+import com.safer247.mobile.identity.IdentityRepository
+import com.safer247.mobile.identity.IdentityState
 import com.safer247.mobile.ui.RadioCheckPanel
+import com.safer247.mobile.ui.onboarding.ConfirmScreen
+import com.safer247.mobile.ui.onboarding.ManualScreen
+import com.safer247.mobile.ui.onboarding.ScanScreen
+import kotlinx.coroutines.launch
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.BottomNav
 import com.safer247.mobile.ui.components.BottomNavItem
@@ -51,10 +66,49 @@ private val bottomItems = listOf(
  */
 @Composable
 fun AppNav() {
+    val context = LocalContext.current
+    val repo = remember { IdentityRepository(context) }
+    val identityState by repo.state.collectAsState(initial = IdentityState.Loading)
+
+    // First launch starts on onboarding; a phone that already has an identity starts on the feed.
+    // Decide once, from the first real read of the stored identity, then keep it fixed.
+    var startRoute by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(identityState) {
+        if (startRoute == null) {
+            when (identityState) {
+                IdentityState.Loading -> Unit
+                IdentityState.None -> startRoute = Routes.Onboarding
+                is IdentityState.Present -> startRoute = Routes.Feed
+            }
+        }
+    }
+
+    val start = startRoute
+    if (start == null) {
+        Box(Modifier.fillMaxSize().background(SaferColors.Screen)) // one blank frame while DataStore reads
+        return
+    }
+    AppNavHost(repo = repo, identityState = identityState, startRoute = start)
+}
+
+@Composable
+private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, startRoute: String) {
     val nav = rememberNavController()
+    val scope = rememberCoroutineScope()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val back: () -> Unit = { nav.popBackStack() }
+
+    // A scan and the manual fallback end the same way: store the identity, then show the confirmation.
+    // The confirmation shows the identity just saved, not the stored one, which updates a moment later.
+    var justSaved by remember { mutableStateOf<Identity?>(null) }
+    val saveIdentity: (Identity) -> Unit = { identity ->
+        scope.launch {
+            repo.save(identity)
+            justSaved = identity
+            nav.navigate(Routes.OnboardingConfirm)
+        }
+    }
 
     Scaffold(
         containerColor = SaferColors.Screen,
@@ -77,17 +131,44 @@ fun AppNav() {
         // No transition animation: in the field a screen change should be instant.
         NavHost(
             navController = nav,
-            startDestination = Routes.Feed,
+            startDestination = startRoute,
             modifier = Modifier.padding(padding),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None }
         ) {
-            composable(Routes.Onboarding) { Placeholder("Welcome", "M.5") }
+            composable(Routes.Onboarding) {
+                ScanScreen(onIdentity = saveIdentity, onManual = { nav.navigate(Routes.OnboardingManual) })
+            }
+            composable(Routes.OnboardingManual) {
+                ManualScreen(onBack = back, onIdentity = saveIdentity)
+            }
+            composable(Routes.OnboardingConfirm) {
+                (justSaved ?: (identityState as? IdentityState.Present)?.identity)?.let { identity ->
+                    ConfirmScreen(
+                        identity = identity,
+                        onDone = {
+                            // Clear everything (also the "re-scan from Setup" case) so Feed is the only screen.
+                            nav.navigate(Routes.Feed) { popUpTo(nav.graph.id) { inclusive = true } }
+                        }
+                    )
+                }
+            }
             composable(Routes.Feed) { FeedPlaceholder(nav) }
             composable(Routes.Beacon) { Placeholder("Beacon", "M.10") }
-            composable(Routes.Setup) { Placeholder("Setup", "M.12") }
+            composable(Routes.Setup) {
+                // Temporary: shows the stored identity and the re-scan path until the real Setup (M.12).
+                Placeholder("Setup", "M.12") {
+                    (identityState as? IdentityState.Present)?.identity?.let { identity ->
+                        SectionLabel("Call sign")
+                        Text(identity.callSign, style = SaferType.BodyLarge)
+                        identity.displayName?.let { Text(it, style = SaferType.Body) }
+                        identity.teamType?.let { Text("$it team", style = SaferType.Body) }
+                    }
+                    SecondaryButton("RE-SCAN CARD", onClick = { nav.navigate(Routes.Onboarding) })
+                }
+            }
             composable(Routes.Find) { Placeholder("Find", "M.12", onBack = back) }
             composable(Routes.QuickMessage) {
                 Placeholder("Quick message", "M.8", onBack = back) {

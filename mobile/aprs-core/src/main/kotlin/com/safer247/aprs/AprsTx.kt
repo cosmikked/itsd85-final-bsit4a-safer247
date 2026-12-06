@@ -44,6 +44,17 @@ class AprsTx(
         private const val REPORT_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         private val secureRandom = SecureRandom()
 
+        /**
+         * True if [sender] is usable as the `<SENDER>` in `[QM|<SENDER>]`, `[IR|...]`, `[BCN|...]`:
+         * 1-[MAX_SENDER_LENGTH] printable ASCII characters, none of `|`, `[`, `]`. One definition,
+         * shared with the app's call-sign validation so the phone never accepts an identity it
+         * cannot transmit.
+         */
+        fun isValidSender(sender: String): Boolean =
+            sender.isNotBlank() &&
+                sender.length <= MAX_SENDER_LENGTH &&
+                sender.all { it.code in 0x20..0x7E && it !in FORBIDDEN_SENDER_CHARS }
+
         /** Generates a compact report ID like `RPT-4A9K2M`. */
         fun generateReportId(): String = buildString(MAX_REPORT_ID_LENGTH) {
             append("RPT-")
@@ -200,11 +211,8 @@ class AprsTx(
     }
 
     private fun validateSender(sender: String) {
-        require(sender.isNotBlank() && sender.length <= MAX_SENDER_LENGTH) {
-            "Sender must be $MAX_SENDER_LENGTH characters."
-        }
-        require(sender.all { it.code in 0x20..0x7E && it !in FORBIDDEN_SENDER_CHARS }) {
-            "Sender must be printable ASCII excluding |, [, ], CR, and LF."
+        require(isValidSender(sender)) {
+            "Sender must be 1-$MAX_SENDER_LENGTH printable ASCII characters excluding |, [, ], CR, and LF."
         }
     }
 

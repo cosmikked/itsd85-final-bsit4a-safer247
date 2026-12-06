@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Process-scoped coordinator owning the single [AfskAudioReceiver] + [AfskAudioTransmitter]
  * pair and the in-memory unified RX + TX feed.
  *
- * Shared between [RadioForegroundService] (background lifecycle) and [RadioViewModel] (UI).
+ * Shared between [RadioForegroundService] (background lifecycle) and the UI.
  */
 object RadioRepository {
 

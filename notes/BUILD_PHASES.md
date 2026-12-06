@@ -158,8 +158,8 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [x] **M.1 — Copy + stub:** copy the working tree of `../mobile/` (excluding `.git`, `build/`, `.gradle/`, `.idea/`, `local.properties`, `MainActivity.kt`); stub `MainActivity` shows `RxState`, received count, last sender; `aprs-core` tests pass; `assembleDebug` succeeds.
 - [x] **M.2 — M1 type names in `aprs-core`:** `IncidentReport` carries a validated 1–24 char name; legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases kept; RX no longer drops unknown names; TX sends full baseline names; unit tests + WAV round-trip.
 - [x] **M.3 — Length limits:** TX enforces `[QM]` ≤ 175 and `[IR]` ≤ 155 printable-ASCII chars via shared constants; unit tests.
-- [ ] **M.4 — Design system:** `Theme.kt` tokens, bundled Inter (same as the web console) + IBM Plex Mono (SIL OFL), shared components, navigation skeleton, launcher icon.
-- [ ] **M.5 — M2 Onboarding:** CameraX + ML Kit scan of `S247:1`; hidden manual call-sign fallback; DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages.
+- [x] **M.4 — Design system:** `Theme.kt` tokens, bundled Inter (same as the web console) + IBM Plex Mono (SIL OFL), shared components, navigation skeleton, launcher icon.
+- [ ] **M.5 — M2 Onboarding:** CameraX + ZXing scan of `S247:1` (ZXing is a classical decoder, chosen over ML Kit because `AGENTS.md` §3 forbids ML models); quiet manual call-sign fallback; DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages. JVM tests: `CallSignTest`, `OnboardingQrTest`.
 - [ ] **M.6 — Persistence + Feed + Report Detail:** Room feed; `ALL` / `REPORTS`; grey badge for unlisted types; `RadioViewModel` reshaped.
 - [ ] **M.7 — M4 Dispatch card + ACK:** pinned `DISPATCH <MY_CALL>:` card, 1-tap `ACK <RPT_CODE>`, `S247` shown as **Command Center**.
 - [ ] **M.8 — Quick Message + Sending screen:** 175-char counter, real encoder preview, ~4 s Sending state.
@@ -168,7 +168,7 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [ ] **M.11 — M6 Retransmit:** own message/report with **Sent** + **Retransmit**.
 - [ ] **M.12 — Find + Setup:** search/filters over Room; Setup shows call sign, re-scan to change.
 - [ ] **M.13 — Lock-screen notification** polish.
-- [ ] **M.14 — Wrap-up:** README license credits (javAX25 per confirmed license, ML Kit, CameraX, Room, DataStore, fonts); Phase 6 checklist updated.
+- [ ] **M.14 — Wrap-up:** README license credits (javAX25 GPL-2.0-or-later, ZXing and CameraX Apache-2.0, Room, DataStore, navigation-compose, Inter and IBM Plex Mono SIL OFL); Phase 6 checklist updated.
 
 **Exit Gate:** `aprs-core` tests pass; app installs and every PRD §8.1 screen works on the emulator; WAV round-trip decodes `[BCN]`, `[QM]`, `[IR]`.
 
