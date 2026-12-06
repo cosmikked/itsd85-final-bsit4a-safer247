@@ -38,7 +38,7 @@ class AfskWavExportTest {
                 "ir_gps.wav",
                 Payload.IncidentReport(
                     sender = "Responder Alpha",
-                    incidentType = IncidentType.FIRE,
+                    typeName = IncidentType.FIRE.displayName,
                     reportId = "RPT-4A9K2M",
                     description = "Residential fire near public market.",
                     hasImage = false

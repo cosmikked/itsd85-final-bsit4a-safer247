@@ -68,7 +68,7 @@ class AprsRoundTripTest {
             for (hasImage in listOf(false, true)) {
                 val payload = Payload.IncidentReport(
                     sender = "Responder Alpha",
-                    incidentType = type,
+                    typeName = type.displayName,
                     reportId = "RPT-4A9K2M",
                     description = "Incident report for ${type.displayName}",
                     hasImage = hasImage
@@ -105,12 +105,10 @@ class AprsRoundTripTest {
     }
 
     @Test
-    fun `unknown tag and invalid incident code fall back to generic Position`() {
+    fun `unknown tag falls back to generic Position`() {
         val unknownTag = rx.decodeTnc2("S247>APRS:/064300h0755.12N/12519.72E>[FOO|Alpha]Hello")
         assertIs<AprsPacket.Position>(unknownTag)
-
-        val badType = rx.decodeTnc2("S247>APRS:/064300h0755.12N/12519.72E>[IR|Alpha|ZZZ|RPT-4A9K2M]Hello")
-        assertIs<AprsPacket.Position>(badType)
+        // Unknown incident type NAMES are no longer dropped (Phase M.2); see IncidentTypeNameTest.
     }
 
     @Test

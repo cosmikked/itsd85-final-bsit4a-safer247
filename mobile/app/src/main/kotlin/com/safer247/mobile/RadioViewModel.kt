@@ -39,7 +39,7 @@ data class TxComposerState(
 
         PayloadMode.INCIDENT_REPORT -> Payload.IncidentReport(
             sender = RadioViewModel.TEST_SENDER,
-            incidentType = incidentType,
+            typeName = incidentType.displayName,
             reportId = RadioViewModel.TEST_REPORT_ID,
             description = body,
             hasImage = false
@@ -57,7 +57,7 @@ data class TxComposerState(
                     "[QM|${RadioViewModel.TEST_SENDER}]$body"
 
                 PayloadMode.INCIDENT_REPORT ->
-                    "[IR|${RadioViewModel.TEST_SENDER}|${incidentType.code}|${RadioViewModel.TEST_REPORT_ID}]$body"
+                    "[IR|${RadioViewModel.TEST_SENDER}|${incidentType.displayName}|${RadioViewModel.TEST_REPORT_ID}]$body"
 
                 PayloadMode.BEACON ->
                     "[BCN|${RadioViewModel.TEST_SENDER}]"

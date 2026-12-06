@@ -94,7 +94,9 @@ class AprsRx(
 
             "IR" -> {
                 if (parts.size !in 4..5) return null
-                val incidentType = IncidentType.fromCode(parts[2]) ?: return null
+                val rawTypeName = parts[2].trim()
+                if (!IncidentType.isValidName(rawTypeName)) return null
+                val typeName = IncidentType.canonicalName(rawTypeName)
                 val reportId = parts[3].trim()
                 if (reportId.isEmpty()) return null
                 val hasImage = when (parts.size) {
@@ -104,7 +106,7 @@ class AprsRx(
                 }
                 Payload.IncidentReport(
                     sender = sender,
-                    incidentType = incidentType,
+                    typeName = typeName,
                     reportId = reportId,
                     description = body,
                     hasImage = hasImage

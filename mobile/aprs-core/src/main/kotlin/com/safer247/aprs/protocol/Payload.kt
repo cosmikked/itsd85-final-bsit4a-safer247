@@ -26,10 +26,13 @@ sealed class Payload {
         val caption: String = ""
     ) : Payload()
 
-    /** Incident report (with or without photo): `[IR|<SENDER>|<TYPE>|<RPT_ID>(|IMG)]<DESC>` */
+    /**
+     * Incident report (with or without photo): `[IR|<SENDER>|<TYPE_NAME>|<RPT_ID>(|IMG)]<DESC>`.
+     * [typeName] is a 1-24 char human-readable name; see [IncidentType.isValidName].
+     */
     data class IncidentReport(
         override val sender: String,
-        val incidentType: IncidentType,
+        val typeName: String,
         val reportId: String,
         val description: String,
         val hasImage: Boolean = false

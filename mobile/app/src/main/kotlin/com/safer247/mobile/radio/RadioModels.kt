@@ -51,7 +51,7 @@ fun AprsPacket.displaySender(): String = when (this) {
 fun AprsPacket.notificationTitle(): String = when (this) {
     is AprsPacket.Safer247 -> when (val p = payload) {
         is Payload.QuickMessage -> "APRS Message · ${p.sender}"
-        is Payload.IncidentReport -> "Incident (${p.incidentType.displayName}) · ${p.sender}"
+        is Payload.IncidentReport -> "Incident (${p.typeName}) · ${p.sender}"
         is Payload.Beacon -> "Location Beacon · ${p.sender}"
         is Payload.QuickPhoto -> "Photo Incoming · ${p.sender}"
         is Payload.ImageEnd -> "Photo Complete · ${p.sender}"
@@ -68,7 +68,7 @@ fun AprsPacket.notificationPreview(): String = when (this) {
         is Payload.QuickMessage -> p.message.ifBlank { "(empty message)" }
         is Payload.IncidentReport -> buildString {
             append("[${p.reportId}] ")
-            append(p.description.ifBlank { p.incidentType.displayName })
+            append(p.description.ifBlank { p.typeName })
         }
 
         is Payload.Beacon -> location?.let {

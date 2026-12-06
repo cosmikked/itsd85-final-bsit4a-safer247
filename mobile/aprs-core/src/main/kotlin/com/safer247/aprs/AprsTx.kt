@@ -6,6 +6,7 @@ import com.safer247.aprs.codec.AprsPositionParser
 import com.safer247.aprs.codec.Tnc2Codec
 import com.safer247.aprs.protocol.EncodedTxPacket
 import com.safer247.aprs.protocol.GeoPoint
+import com.safer247.aprs.protocol.IncidentType
 import com.safer247.aprs.protocol.Payload
 import java.security.SecureRandom
 import java.time.Instant
@@ -64,9 +65,10 @@ class AprsTx(
                 "[IMG|${payload.sender}]${payload.caption}"
 
             is Payload.IncidentReport -> {
+                validateTypeName(payload.typeName)
                 validateReportId(payload.reportId)
                 val imgFlag = if (payload.hasImage) "|IMG" else ""
-                "[IR|${payload.sender}|${payload.incidentType.code}|${payload.reportId}$imgFlag]${payload.description}"
+                "[IR|${payload.sender}|${payload.typeName}|${payload.reportId}$imgFlag]${payload.description}"
             }
 
             is Payload.ImageEnd -> {
@@ -197,6 +199,13 @@ class AprsTx(
         }
         require(sender.all { it.code in 0x20..0x7E && it !in FORBIDDEN_SENDER_CHARS }) {
             "Sender must be printable ASCII excluding |, [, ], CR, and LF."
+        }
+    }
+
+    private fun validateTypeName(typeName: String) {
+        require(IncidentType.isValidName(typeName)) {
+            "Type name must be 1-${IncidentType.MAX_NAME_LENGTH} printable ASCII characters " +
+                "without |, [, ] or leading/trailing spaces."
         }
     }
 
