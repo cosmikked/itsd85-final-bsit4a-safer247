@@ -22,6 +22,8 @@ import com.safer247.mobile.ui.theme.Safer247Theme
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Hand off from the launch splash theme to the regular light app theme before inflating content.
+        setTheme(R.style.Theme_Safer247)
         super.onCreate(savedInstanceState)
         // Edge-to-edge with DARK system bar icons: the app is light, so white icons vanish.
         enableEdgeToEdge(

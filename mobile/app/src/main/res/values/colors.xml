@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher icon background: the prototype's ink colour (SaferColors.Ink). -->
-    <color name="ic_launcher_background">#141412</color>
+    <!-- Crimson brand fallback color matching design/logo/android/values/ic_launcher_background.xml. -->
+    <color name="ic_launcher_background">#CC2444</color>
+    <!-- Matches SaferColors.Screen so the splash screen transitions cleanly into the first frame. -->
+    <color name="splash_background">#FAFAF8</color>
 </resources>

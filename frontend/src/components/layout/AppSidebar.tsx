@@ -1,4 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
+import iconUrl from "@/assets/safer247-icon.svg";
+import lockupUrl from "@/assets/safer247-lockup-light.svg";
 import { useAuth } from "@/auth/context";
 import { useEvents } from "@/events/context";
 import { NAV_GROUPS } from "@/components/layout/nav";
@@ -26,11 +28,17 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <div className="flex h-10 items-center gap-2 px-2">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-primary" />
-          <span className="truncate text-[15px] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-            SAFER 247
-          </span>
+        <div className="flex h-10 items-center px-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <img
+            src={lockupUrl}
+            alt="SAFER 247"
+            className="h-7 w-auto select-none group-data-[collapsible=icon]:hidden"
+          />
+          <img
+            src={iconUrl}
+            alt="SAFER 247"
+            className="hidden size-7 shrink-0 select-none group-data-[collapsible=icon]:block"
+          />
         </div>
       </SidebarHeader>
 

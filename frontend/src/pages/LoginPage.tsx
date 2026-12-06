@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import lockupUrl from "@/assets/safer247-lockup-light.svg";
 import { useAuth } from "@/auth/context";
 import { ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -53,10 +54,10 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <span aria-hidden className="size-2.5 rounded-full bg-primary" />
-            SAFER 247 Command Center
+        <CardHeader className="gap-1.5">
+          <CardTitle className="flex flex-col gap-1.5">
+            <img src={lockupUrl} alt="SAFER 247" className="h-8 w-auto self-start select-none" />
+            <span className="text-sm font-medium text-muted-foreground">Command Center</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
