@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.safer247.mobile.radio.RadioForegroundService
 import com.safer247.mobile.radio.RadioRepository
+import com.safer247.mobile.ui.components.ComponentSamples
 import com.safer247.mobile.ui.theme.Safer247Theme
 import com.safer247.mobile.ui.theme.SaferDimens
 import com.safer247.mobile.ui.theme.SaferType
@@ -97,5 +98,6 @@ private fun RadioStubScreen(onStartService: () -> Unit) {
         Text("Last sender: ${lastSender ?: "-"}", style = SaferType.Body)
         Button(onClick = onStartService) { Text("Start listening") }
         ThemeSamples()
+        ComponentSamples()
     }
 }
