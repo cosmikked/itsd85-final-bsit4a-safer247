@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.safer247.mobile.ui.components.SaferIcon
+import com.safer247.mobile.ui.find.FindFilter
 import com.safer247.mobile.ui.components.SaferIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -104,6 +105,8 @@ fun FeedScreen(
     onFind: () -> Unit,
     onOpenReport: (Long) -> Unit,
     onOpenSent: (Long) -> Unit,
+    filter: FindFilter,
+    onClearFilter: () -> Unit,
     onQuickMessage: () -> Unit,
     onNewReport: () -> Unit
 ) {
@@ -161,6 +164,12 @@ fun FeedScreen(
         }
     }
 
+    // The list the current tab shows, narrowed by Find. The pinned Dispatch card above is never filtered out.
+    val tabRows = if (tab == FeedTab.All) all else reports
+    val visibleRows = remember(tabRows, filter) {
+        tabRows?.let { filter.apply(it, System.currentTimeMillis(), ZoneId.systemDefault()) }
+    }
+
     val listening = rxState is RxState.Listening || rxState is RxState.MutedForTx
     // Half-duplex channel: say plainly when someone else is on the air (do not talk over them) or
     // when we are. "Busy" only means a carrier tone is being heard right now.
@@ -177,6 +186,7 @@ fun FeedScreen(
         AppBar(title = "Channel", actionLabel = "FIND", onAction = onFind)
         FeedTabs(selected = tab, reportCount = reports?.size ?: 0, onSelect = { tab = it })
         StatusStrip(left = strip, right = BeaconSchedule.stripText(beacon, beaconNow), dotColor = dot)
+        if (filter.isActive) FilterBar(matches = visibleRows?.size ?: 0, onClear = onClearFilter)
         if (!mic.granted) AlertBanner("Microphone is off. You will not hear the radio.", "TURN ON", mic.request)
         txError?.let { AlertBanner(it, "DISMISS", RadioRepository::dismissTxError) }
         pinned?.let { card ->
@@ -196,10 +206,12 @@ fun FeedScreen(
             )
         }
 
-        val rows = if (tab == FeedTab.All) all else reports
+        val rows = visibleRows
         Box(Modifier.weight(1f).fillMaxWidth().background(SaferColors.White)) {
             when {
                 rows == null -> Unit
+                // Find narrowed everything away: say so, instead of "Nothing heard yet".
+                rows.isEmpty() && filter.isActive && !tabRows.isNullOrEmpty() -> FilteredEmpty(onClearFilter)
                 rows.isEmpty() -> EmptyFeed(tab = tab, listening = listening)
                 // A separate list per tab, so each keeps its own scroll position and "new" count.
                 else -> key(tab) { FeedList(rows, fresh, onOpenReport, onOpenSent) }
@@ -524,6 +536,40 @@ private fun EmptyFeed(tab: FeedTab, listening: Boolean) {
             color = SaferColors.Grey700,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+/** `FILTERED · 3 MATCHES` with a `CLEAR` word, under the status strip while Find is narrowing the Feed. */
+@Composable
+private fun FilterBar(matches: Int, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SaferColors.AccentTint)
+            .padding(start = SaferDimens.Gutter, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "FILTERED · $matches ${if (matches == 1) "MATCH" else "MATCHES"}",
+            style = SaferType.Strip,
+            color = SaferColors.AccentTintInk,
+            modifier = Modifier.weight(1f)
+        )
+        TextAction("CLEAR", onClick = onClear)
+    }
+}
+
+/** Find matched nothing in this tab. */
+@Composable
+private fun FilteredEmpty(onClear: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(SaferDimens.Gutter * 1.5f),
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("No messages match", style = SaferType.Title, color = SaferColors.Ink)
+        Text("Try a different word, type or day.", style = SaferType.Body, color = SaferColors.Grey700, textAlign = TextAlign.Center)
+        SecondaryButton("CLEAR FILTER", onClick = onClear)
     }
 }
 

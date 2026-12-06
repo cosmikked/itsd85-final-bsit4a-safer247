@@ -21,6 +21,9 @@ fun formatStamp(at: Instant, now: Instant, zone: ZoneId): String {
     return if (sameDay) clock else "${time.dayOfMonth} ${MONTHS[time.monthValue - 1]} $clock"
 }
 
+/** `7 DEC`: a day without a time, for the Find day button. */
+fun formatDay(date: java.time.LocalDate): String = "${date.dayOfMonth} ${MONTHS[date.monthValue - 1]}"
+
 /** `14:09`: the time of day only, for a value that already sits next to a date. */
 fun formatClock(at: Instant, zone: ZoneId): String {
     val time = at.atZone(zone)

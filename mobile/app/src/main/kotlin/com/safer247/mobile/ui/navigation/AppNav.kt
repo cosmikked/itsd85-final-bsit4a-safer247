@@ -36,6 +36,8 @@ import com.safer247.mobile.data.DispatchStateStore
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.ui.beacon.BeaconScreen
 import com.safer247.mobile.ui.feed.FeedScreen
+import com.safer247.mobile.ui.find.FindFilter
+import com.safer247.mobile.ui.find.FindScreen
 import com.safer247.mobile.ui.message.QuickMessageScreen
 import com.safer247.mobile.ui.message.SentMessageScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
@@ -127,6 +129,10 @@ private fun AppNavHost(
         reportId = ""
     }
 
+    // What Find is asking for. Kept here so it survives opening a message and rotating the phone; it is not
+    // saved to disk, so a restarted app shows everything again.
+    var findFilter by rememberSaveable(stateSaver = FindFilter.Saver) { mutableStateOf(FindFilter()) }
+
     // A scan and the manual fallback end the same way: store the identity, then show the confirmation.
     // The confirmation shows the identity just saved, not the stored one, which updates a moment later.
     var justSaved by remember { mutableStateOf<Identity?>(null) }
@@ -196,6 +202,8 @@ private fun AppNavHost(
                     onFind = { nav.navigate(Routes.Find) },
                     onOpenReport = { id -> nav.navigate(Routes.reportDetail(id.toString())) },
                     onOpenSent = { id -> nav.navigate(Routes.sentMessage(id.toString())) },
+                    filter = findFilter,
+                    onClearFilter = { findFilter = FindFilter() },
                     onQuickMessage = { nav.navigate(Routes.QuickMessage) },
                     onNewReport = {
                         clearReportDraft()
@@ -213,7 +221,17 @@ private fun AppNavHost(
                     onRescan = { nav.navigate(Routes.Onboarding) }
                 )
             }
-            composable(Routes.Find) { Placeholder("Find", "M.12", onBack = back) }
+            composable(Routes.Find) {
+                FindScreen(
+                    store = store,
+                    current = findFilter,
+                    onApply = {
+                        findFilter = it
+                        nav.popBackStack()
+                    },
+                    onBack = back
+                )
+            }
             composable(Routes.QuickMessage) {
                 val callSign = (identityState as? IdentityState.Present)?.identity?.callSign
                 if (callSign == null) {
