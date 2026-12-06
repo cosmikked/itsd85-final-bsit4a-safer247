@@ -65,6 +65,15 @@ function refreshTokens(): Promise<boolean> {
   return refreshing;
 }
 
+/** For the live event stream: refresh the access token once; false means the session is over. */
+export const refreshSession = refreshTokens;
+
+/** Drop the stored session and send the user to the login screen. */
+export function expireSession(): void {
+  clearSession();
+  onSessionExpired?.();
+}
+
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";

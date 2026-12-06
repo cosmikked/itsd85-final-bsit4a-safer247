@@ -1,3 +1,4 @@
+import { LiveStatus } from "@/components/layout/LiveStatus";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -8,6 +9,7 @@ export function Header() {
       <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
       {/* Reserved slot: Mic Bridge status pill + RF Gateway Offline banner (increment 4.8). */}
       <div id="rf-status-slot" className="flex-1" />
+      <LiveStatus />
     </header>
   );
 }
