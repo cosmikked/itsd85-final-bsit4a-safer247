@@ -47,8 +47,9 @@ SAMPLE_RESPONDERS: tuple[tuple[str, str, str, str], ...] = (
     ("PATROL-01", "Mobile Patrol Foxtrot", "Rescue", "Kibongcog"),
 )
 
-# Multi-barangay 5-minute beacon corridor (Kalagangan -> Bulalang -> Dao -> Palacpacan -> Iglugsad -> Kibongcog)
-# so Live Map and Responder Detail clearly showcase an active responder breadcrumb trail.
+# Multi-barangay 5-minute beacon corridor (Kalagangan -> Bulalang -> Dao -> Palacpacan
+# -> Iglugsad -> Kibongcog) so Live Map and Responder Detail clearly showcase an active
+# responder breadcrumb trail.
 PATROL_BEACON_ROUTE: tuple[tuple[float, float, int], ...] = (
     (125.3629, 7.7050, 47),
     (125.3615, 7.7240, 42),
@@ -457,7 +458,10 @@ def _seed_responders_and_beacons(
         waypoints = (
             PATROL_BEACON_ROUTE
             if call_sign == "PATROL-01"
-            else tuple((base_lon + d_lon, base_lat + d_lat, mins_ago) for d_lon, d_lat, mins_ago in offsets)
+            else tuple(
+                (base_lon + d_lon, base_lat + d_lat, mins_ago)
+                for d_lon, d_lat, mins_ago in offsets
+            )
         )
         latest_ts: datetime | None = None
         for lon, lat, mins_ago in waypoints:
