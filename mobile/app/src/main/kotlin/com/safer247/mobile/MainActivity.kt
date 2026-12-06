@@ -1,12 +1,15 @@
 package com.safer247.mobile
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import com.safer247.mobile.radio.RadioForegroundService
 import com.safer247.mobile.radio.RadioRepository
+import com.safer247.mobile.ui.navigation.OpenRequest
 import com.safer247.mobile.ui.navigation.AppNav
 import com.safer247.mobile.ui.theme.Safer247Theme
 
@@ -25,6 +28,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
+        // A notification that started the app: remember where it wants to go (not again after a rotation).
+        if (savedInstanceState == null) OpenRequest.fromIntent(intent)
         setContent {
             Safer247Theme {
                 AppNav()
@@ -32,9 +37,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        OpenRequest.fromIntent(intent)
+    }
+
     override fun onStart() {
         super.onStart()
         RadioRepository.setAppInForeground(true)
+        // Everything in the shade is now in front of the user: clear the stack.
+        RadioForegroundService.clearAlerts(this)
     }
 
     override fun onStop() {

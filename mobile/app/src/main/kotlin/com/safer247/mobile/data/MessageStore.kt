@@ -21,11 +21,14 @@ class MessageStore(private val dao: MessageDao) {
     fun message(id: Long): Flow<MessageEntity?> = dao.observe(id)
 
     /** Saves [packet] if the feed shows it; returns whether it was saved. */
-    suspend fun record(packet: AprsPacket, receivedAt: Instant): Boolean {
-        val entity = packet.toMessageEntity(receivedAt) ?: return false
-        dao.insert(entity)
+    suspend fun record(packet: AprsPacket, receivedAt: Instant): Boolean = recordSaved(packet, receivedAt) != null
+
+    /** Like [record], but returns the saved row (with its id), or null when the feed does not show this packet. */
+    suspend fun recordSaved(packet: AprsPacket, receivedAt: Instant): MessageEntity? {
+        val entity = packet.toMessageEntity(receivedAt) ?: return null
+        val id = dao.insert(entity)
         dao.trim(KEEP)
-        return true
+        return entity.copy(id = id)
     }
 
     /**

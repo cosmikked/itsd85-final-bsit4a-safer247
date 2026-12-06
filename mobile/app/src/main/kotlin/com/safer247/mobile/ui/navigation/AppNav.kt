@@ -129,6 +129,19 @@ private fun AppNavHost(
         reportId = ""
     }
 
+    // A tapped notification asks to open the Feed or one report. Wait until the graph is up, skip it while
+    // onboarding (nothing to open yet), and carry it out once.
+    val openRequest by OpenRequest.target.collectAsState()
+    LaunchedEffect(openRequest, route) {
+        val target = openRequest ?: return@LaunchedEffect
+        val current = route ?: return@LaunchedEffect
+        if (!current.startsWith("onboarding")) {
+            nav.popBackStack(Routes.Feed, inclusive = false)
+            if (target is OpenRequest.Target.Report) nav.navigate(Routes.reportDetail(target.messageId.toString()))
+        }
+        OpenRequest.consume()
+    }
+
     // What Find is asking for. Kept here so it survives opening a message and rotating the phone; it is not
     // saved to disk, so a restarted app shows everything again.
     var findFilter by rememberSaveable(stateSaver = FindFilter.Saver) { mutableStateOf(FindFilter()) }

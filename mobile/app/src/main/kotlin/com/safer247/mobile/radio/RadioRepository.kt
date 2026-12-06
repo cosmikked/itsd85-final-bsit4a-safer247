@@ -18,9 +18,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,6 +53,11 @@ object RadioRepository {
     val rxState: StateFlow<RxState> = receiver.state
     val isChannelBusy: StateFlow<Boolean> = receiver.isChannelBusy
     val incomingPackets: SharedFlow<ReceivedAprsPacket> = receiver.packets
+
+    private val _incomingMessages = MutableSharedFlow<MessageEntity>(extraBufferCapacity = 16)
+
+    /** Every message the feed shows, as it is saved (with its id). The notifications are built from this. */
+    val incomingMessages: SharedFlow<MessageEntity> = _incomingMessages.asSharedFlow()
 
     private val _isServiceRunning = MutableStateFlow(false)
     val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
@@ -94,7 +101,7 @@ object RadioRepository {
                         _lastReceivedSender.value = received.packet.displaySender()
                         // A database error must never stop the phone from listening.
                         try {
-                            store.record(received.packet, received.receivedAt)
+                            store.recordSaved(received.packet, received.receivedAt)?.let { _incomingMessages.tryEmit(it) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
