@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/context";
 import { ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,6 @@ function messageFor(err: unknown): string {
 export default function LoginPage() {
   const { status, login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +26,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  if (status === "authed") return <Navigate to={from} replace />;
+  if (status === "authed") return <Navigate to="/" replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -42,7 +40,7 @@ export default function LoginPage() {
     setPending(true);
     try {
       await login(username.trim(), password);
-      navigate(from, { replace: true });
+      navigate("/", { replace: true });
     } catch (err) {
       setFormError(messageFor(err));
     } finally {

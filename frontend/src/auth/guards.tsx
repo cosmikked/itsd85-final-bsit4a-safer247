@@ -1,11 +1,10 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/auth/context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Role } from "@/types/api";
 
 export function RequireAuth() {
   const { status } = useAuth();
-  const location = useLocation();
   if (status === "loading") {
     return (
       <p role="status" className="p-8 text-muted-foreground">
@@ -13,7 +12,7 @@ export function RequireAuth() {
       </p>
     );
   }
-  if (status === "anon") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (status === "anon") return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 
