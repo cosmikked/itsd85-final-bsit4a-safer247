@@ -10,7 +10,6 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.services.gis import resolve_barangay_by_point
 from app.db.models import (
     IncidentNote,
     IncidentReport,
@@ -26,6 +25,7 @@ from app.radio import (
     QuickMessagePayload,
     Safer247Packet,
 )
+from app.services.gis import resolve_barangay_by_point
 from app.services.rf_events import rf_event_broker
 
 # Suppress identical [BCN]/[QM] repeater or audio-chunk echoes arriving within 15 seconds.

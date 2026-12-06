@@ -127,7 +127,11 @@ async def ingest_audio(
     if resp.status_code == 503:
         raise ApiError(503, "RF_GATEWAY_OFFLINE", "RF Gateway Direwolf service is unavailable.")
     if resp.status_code == 400:
-        detail = resp.json().get("detail", "Invalid audio format.") if resp.content else "Bad audio."
+        detail = (
+            resp.json().get("detail", "Invalid audio format.")
+            if resp.content
+            else "Bad audio."
+        )
         raise ApiError(422, "VALIDATION_ERROR", str(detail))
     if resp.status_code != 200:
         raise ApiError(503, "RF_GATEWAY_OFFLINE", f"RF Gateway error (HTTP {resp.status_code}).")

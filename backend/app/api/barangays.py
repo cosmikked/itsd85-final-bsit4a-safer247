@@ -17,7 +17,12 @@ from sqlalchemy import cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.core.pagination import ListParams, build_list_response, get_list_params, resolve_sort_column
+from app.core.pagination import (
+    ListParams,
+    build_list_response,
+    get_list_params,
+    resolve_sort_column,
+)
 from app.core.security import require_admin, require_auth
 from app.db.models import Barangay, User
 from app.db.session import get_db

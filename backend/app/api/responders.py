@@ -16,7 +16,12 @@ from sqlalchemy.orm import Session
 
 from app.api.settings import QrPayloadResponse
 from app.core.errors import ApiError
-from app.core.pagination import ListParams, build_list_response, get_list_params, resolve_sort_column
+from app.core.pagination import (
+    ListParams,
+    build_list_response,
+    get_list_params,
+    resolve_sort_column,
+)
 from app.core.security import require_admin, require_auth
 from app.db.models import Barangay, Responder, ResponderLocation, User
 from app.db.session import get_db
@@ -449,7 +454,7 @@ def update_responder(
     admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ResponderOut:
-    """Edit responder profile, approve unregistered call sign, or deactivate (`call_sign` immutable)."""
+    """Edit responder profile, approve call sign, or toggle active (`call_sign` immutable)."""
     responder = db.get(Responder, responder_id)
     if responder is None:
         raise ApiError(404, "NOT_FOUND", "Responder not found.")
@@ -466,7 +471,7 @@ def update_responder(
         responder.team_type = cleaned_team
     if payload.is_registered is not None:
         responder.is_registered = payload.is_registered
-        # Record which admin approved an auto-discovered RF call sign (`is_registered: false->true`).
+        # Record which admin approved an auto-discovered RF call sign (false -> true).
         if payload.is_registered and responder.onboarded_by_user_id is None:
             responder.onboarded_by_user_id = admin.id
     if payload.is_active is not None:
