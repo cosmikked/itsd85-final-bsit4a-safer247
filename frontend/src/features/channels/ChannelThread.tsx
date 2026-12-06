@@ -72,7 +72,8 @@ function OutgoingBubble({
   onOpen: (id: string) => void;
   onResend: (id: string) => void;
 }) {
-  const resendable = m.transmission_status === "queued" || m.transmission_status === "failed";
+  // Radio has no delivery receipt, so a sent message can be re-aired too. Only an in-flight one can't.
+  const resendable = m.transmission_status !== "preparing" && m.transmission_status !== "sending";
   return (
     <div className="flex flex-col items-end gap-1">
       <button
