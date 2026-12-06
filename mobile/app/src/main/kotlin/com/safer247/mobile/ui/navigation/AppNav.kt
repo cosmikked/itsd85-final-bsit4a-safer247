@@ -31,6 +31,7 @@ import com.safer247.mobile.identity.Identity
 import com.safer247.mobile.radio.RadioRepository
 import com.safer247.mobile.identity.IdentityRepository
 import com.safer247.mobile.identity.IdentityState
+import com.safer247.mobile.data.DispatchStateStore
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.ui.feed.FeedScreen
 import com.safer247.mobile.ui.message.QuickMessageScreen
@@ -66,6 +67,7 @@ fun AppNav() {
     val context = LocalContext.current
     val repo = remember { IdentityRepository(context) }
     val store = remember { MessageStore(context) }
+    val dispatchState = remember { DispatchStateStore(context) }
     // A send that was cut off by the app being killed never recorded its result; mark it failed.
     LaunchedEffect(Unit) {
         if (!RadioRepository.isTransmitting.value) store.failUnfinishedSends()
@@ -90,11 +92,17 @@ fun AppNav() {
         Box(Modifier.fillMaxSize().background(SaferColors.Screen)) // one blank frame while DataStore reads
         return
     }
-    AppNavHost(repo = repo, store = store, identityState = identityState, startRoute = start)
+    AppNavHost(repo = repo, store = store, dispatchState = dispatchState, identityState = identityState, startRoute = start)
 }
 
 @Composable
-private fun AppNavHost(repo: IdentityRepository, store: MessageStore, identityState: IdentityState, startRoute: String) {
+private fun AppNavHost(
+    repo: IdentityRepository,
+    store: MessageStore,
+    dispatchState: DispatchStateStore,
+    identityState: IdentityState,
+    startRoute: String
+) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val entry by nav.currentBackStackEntryAsState()
@@ -165,6 +173,8 @@ private fun AppNavHost(repo: IdentityRepository, store: MessageStore, identitySt
             composable(Routes.Feed) {
                 FeedScreen(
                     store = store,
+                    callSign = (identityState as? IdentityState.Present)?.identity?.callSign,
+                    dispatchState = dispatchState,
                     onFind = { nav.navigate(Routes.Find) },
                     onOpenReport = { id -> nav.navigate(Routes.reportDetail(id.toString())) },
                     onQuickMessage = { nav.navigate(Routes.QuickMessage) },

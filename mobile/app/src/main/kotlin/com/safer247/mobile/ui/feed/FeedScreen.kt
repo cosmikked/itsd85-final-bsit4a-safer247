@@ -32,15 +32,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.safer247.aprs.afsk.RxState
+import com.safer247.aprs.protocol.Payload
 import com.safer247.mobile.data.MessageEntity
+import com.safer247.mobile.data.DispatchParser
+import com.safer247.mobile.data.DispatchStateStore
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.data.TxStatus
+import com.safer247.mobile.location.LocationProvider
 import com.safer247.mobile.radio.RadioRepository
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.PrimaryButton
@@ -91,11 +96,15 @@ private enum class FeedTab(val label: String) { All("ALL"), Reports("REPORTS") }
 @Composable
 fun FeedScreen(
     store: MessageStore,
+    callSign: String?,
+    dispatchState: DispatchStateStore,
     onFind: () -> Unit,
     onOpenReport: (Long) -> Unit,
     onQuickMessage: () -> Unit,
     onNewReport: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val mic = rememberRadioStarter()
     val rxState by RadioRepository.rxState.collectAsState()
     val channelBusy by RadioRepository.isChannelBusy.collectAsState()
@@ -104,6 +113,16 @@ fun FeedScreen(
     val all: List<MessageEntity>? by store.all.collectAsState(initial = null)
     val reports: List<MessageEntity>? by store.reports.collectAsState(initial = null)
     var tab by rememberSaveable { mutableStateOf(FeedTab.All) }
+
+    // The newest dispatch for this phone, pinned above the list until it is dismissed. Until the
+    // stored "dismissed" number is read, assume everything is dismissed so a hidden card never flashes.
+    val dismissedUpTo by dispatchState.dismissedUpToId.collectAsState(initial = Long.MAX_VALUE)
+    val transmitting by RadioRepository.isTransmitting.collectAsState()
+    val pinned = remember(all, callSign, dismissedUpTo) {
+        val feed = all
+        if (feed == null || callSign == null) null else DispatchParser.pinned(feed, callSign, dismissedUpTo)
+    }
+    val locationProvider = remember { LocationProvider(context) }
 
     // Messages that arrived while this screen is open are shown as "new" for a few seconds. What is
     // already in the database when the screen opens is not new.
@@ -145,6 +164,22 @@ fun FeedScreen(
         StatusStrip(left = strip, right = "BEACON OFF", dotColor = dot)
         if (!mic.granted) AlertBanner("Microphone is off. You will not hear the radio.", "TURN ON", mic.request)
         txError?.let { AlertBanner(it, "DISMISS", RadioRepository::dismissTxError) }
+        pinned?.let { card ->
+            DispatchCard(
+                pinned = card,
+                stamp = formatStamp(Instant.ofEpochMilli(card.dispatch.receivedAtMillis), Instant.now(), ZoneId.systemDefault()),
+                busy = transmitting,
+                onEnRoute = { code ->
+                    if (callSign != null) scope.launch {
+                        // One tap: use the position the phone already has, do not wait for the GPS.
+                        val fix = locationProvider.quick()
+                        RadioRepository.send(Payload.QuickMessage(callSign, DispatchParser.ackText(code)), fix, store)
+                    }
+                },
+                onDismiss = { scope.launch { dispatchState.dismiss(card.dispatch.messageId) } },
+                onReply = onQuickMessage
+            )
+        }
 
         val rows = if (tab == FeedTab.All) all else reports
         Box(Modifier.weight(1f).fillMaxWidth().background(SaferColors.White)) {
@@ -170,7 +205,7 @@ fun FeedScreen(
 }
 
 /** Width of the coloured bar on the edge of a report (left, in the type colour) and of your own message (right, blue). */
-private val EDGE_BAR_WIDTH = 8.dp
+internal val EDGE_BAR_WIDTH = 8.dp
 
 /** How long a just-arrived message stays highlighted, before it fades back to a normal row. */
 private const val NEW_HIGHLIGHT_MS = 3_000L
