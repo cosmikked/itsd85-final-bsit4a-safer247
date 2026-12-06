@@ -169,6 +169,9 @@ fun FeedScreen(
     }
 }
 
+/** Width of the coloured bar on the edge of a report (left, in the type colour) and of your own message (right, blue). */
+private val EDGE_BAR_WIDTH = 8.dp
+
 /** How long a just-arrived message stays highlighted, before it fades back to a normal row. */
 private const val NEW_HIGHLIGHT_MS = 3_000L
 
@@ -308,9 +311,16 @@ private fun FeedTabs(selected: FeedTab, reportCount: Int, onSelect: (FeedTab) ->
     }
 }
 
-/** Chatter: sender, the text, the time, on one row (prototype S1). Not tappable. */
+/**
+ * One chatter row: heard on the radio (sender, text, time on one line, prototype S1) or sent by this
+ * phone (the own-message layout below). Not tappable.
+ */
 @Composable
 private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolean) {
+    if (message.outgoing) {
+        OwnMessageRow(message, stamp)
+        return
+    }
     val wash = newMessageWash(isNew)
     Column {
         Row(
@@ -322,7 +332,7 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolea
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                if (message.outgoing) "YOU" else senderLabel(message.sender),
+                senderLabel(message.sender),
                 style = SaferType.CallSign,
                 color = SaferColors.Ink,
                 modifier = Modifier.widthIn(min = 50.dp, max = 92.dp)
@@ -330,26 +340,62 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolea
             Text(message.body, style = SaferType.Body, color = SaferColors.Ink, modifier = Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
-                if (message.outgoing) TxStatusMarker(message.txStatus) else if (isNew) NewMarker()
+                if (isNew) NewMarker()
             }
         }
         HorizontalDivider(color = SaferColors.Hairline)
     }
 }
 
-/** How a message this phone sent is doing, in words (never colour alone). */
+/**
+ * A message this phone sent (Design canvas option D). The text reads like every other row, on the
+ * left; who, when and how it went (`YOU`, the time, `SENDING…` / `SENT` / `FAILED`) stack in a
+ * column on the right, and a blue bar ([EDGE_BAR_WIDTH]) marks the right edge. That mirrored edge, not a different
+ * background, is what sets your own messages apart from everything you heard.
+ */
+@Composable
+private fun OwnMessageRow(message: MessageEntity, stamp: String) {
+    Column {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = SaferDimens.Gutter, end = 15.dp, top = 13.dp, bottom = 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(message.body, style = SaferType.Body, color = SaferColors.Ink, modifier = Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.widthIn(min = 58.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("YOU", style = SaferType.CallSign, color = SaferColors.AccentTintInk)
+                    Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
+                    TxStatusMarker(message.txStatus)
+                }
+            }
+            Box(Modifier.width(EDGE_BAR_WIDTH).fillMaxHeight().background(SaferColors.Accent))
+        }
+        HorizontalDivider(color = SaferColors.Hairline)
+    }
+}
+
+/** How a message this phone sent is doing, in words (never colour alone); `SENT` also has a check. */
 @Composable
 private fun TxStatusMarker(status: String?) {
-    val (label, color) = when (status) {
-        TxStatus.SENDING -> "SENDING…" to SaferColors.Grey700
-        TxStatus.FAILED -> "FAILED" to SaferColors.AlertText
-        else -> "SENT" to SaferColors.AllowedInk
+    when (status) {
+        TxStatus.SENDING -> Text("SENDING…", style = SaferType.SectionLabel, color = SaferColors.Grey700)
+        TxStatus.FAILED -> Text("FAILED", style = SaferType.SectionLabel, color = SaferColors.AlertText)
+        else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SaferIcon(SaferIcons.Check, SaferColors.AllowedInk, size = 11.dp)
+            Text("SENT", style = SaferType.SectionLabel, color = SaferColors.AllowedInk)
+        }
     }
-    Text(label, style = SaferType.SectionLabel, color = color)
 }
 
 /**
- * A report: a 4 dp bar and a faint tint in the type's colour, the type word, the description and
+ * A report: a [EDGE_BAR_WIDTH] bar and a faint tint in the type's colour, the type word, the description and
  * `sender  ·  report ID` underneath (prototype S1). Tapping opens Report Detail.
  */
 @Composable
@@ -367,7 +413,7 @@ private fun ReportRow(message: MessageEntity, stamp: String, isNew: Boolean, onC
                 .background(wash)
                 .clickable(role = Role.Button, onClickLabel = "Open report", onClick = onClick)
         ) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(colors.fill))
+            Box(Modifier.width(EDGE_BAR_WIDTH).fillMaxHeight().background(colors.fill))
             Column(
                 modifier = Modifier.weight(1f).padding(start = 14.dp, end = SaferDimens.Gutter, top = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
