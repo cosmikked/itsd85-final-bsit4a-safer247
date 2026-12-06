@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRfEvent } from "@/events/context";
 import { useApi } from "@/hooks/use-api";
 import { useList } from "@/hooks/use-list";
 import { formatDateTime } from "@/lib/format";
@@ -48,6 +49,13 @@ export default function IncidentDetailPage() {
     detail.reload();
     nearest.reload();
   }
+
+  // A responder's "en route" ACK is filed by the backend as a note on this incident. Reload when one
+  // for this incident arrives so the timeline updates without a manual refresh. The backend publishes
+  // the event after it commits the note, so the reload always includes it.
+  useRfEvent("message_received", (event) => {
+    if (event.ack_incident_id === id) detail.reload();
+  });
 
   if (detail.loading && !incident) {
     return (
