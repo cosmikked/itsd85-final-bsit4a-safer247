@@ -49,6 +49,8 @@ export type RfHandler<T extends RfEventType> = (data: RfEventMap[T]) => void;
 
 export interface EventsContextValue {
   status: StreamStatus;
+  /** New incident reports and messages that arrived while you were away from /channels. */
+  unread: number;
   subscribe: <T extends RfEventType>(type: T, handler: RfHandler<T>) => () => void;
 }
 

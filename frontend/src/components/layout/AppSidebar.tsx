@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/context";
+import { useEvents } from "@/events/context";
 import { NAV_GROUPS } from "@/components/layout/nav";
 import { NavUser } from "@/components/layout/NavUser";
 import {
@@ -11,6 +12,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -19,6 +21,7 @@ import {
 export function AppSidebar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const { unread } = useEvents();
 
   return (
     <Sidebar collapsible="icon">
@@ -47,6 +50,12 @@ export function AppSidebar() {
                       <Icon />
                       <span>{label}</span>
                     </SidebarMenuButton>
+                    {to === "/channels" && unread > 0 && (
+                      <SidebarMenuBadge className="tabular bg-primary text-primary-foreground">
+                        <span aria-hidden>{unread > 99 ? "99+" : unread}</span>
+                        <span className="sr-only">{unread} new</span>
+                      </SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

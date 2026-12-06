@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IncidentCard } from "@/features/channels/IncidentCard";
 import type { FeedItem } from "@/features/channels/feed";
-import { TxStatusBadge } from "@/features/messaging/TxStatusBadge";
+import { TxStatusBadge } from "@/features/channels/TxStatusBadge";
 import { dayKey, formatDay, formatHm } from "@/lib/format";
 import type { Message } from "@/types/api";
 

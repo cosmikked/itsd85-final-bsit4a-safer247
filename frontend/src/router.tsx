@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import { RequireAuth, RequireRole } from "@/auth/guards";
 import { AppShell } from "@/components/layout/AppShell";
 import DashboardPage from "@/features/dashboard/DashboardPage";
@@ -8,7 +8,6 @@ import NewIncidentPage from "@/features/incidents/form/NewIncidentPage";
 import IncidentsPage from "@/features/incidents/IncidentsPage";
 import MapPage from "@/features/map/MapPage";
 import ChannelsPage from "@/features/channels/ChannelsPage";
-import MessagingPage from "@/features/messaging/MessagingPage";
 import ResponderDetailPage from "@/features/responders/ResponderDetailPage";
 import ResponderDirectoryPage from "@/features/responders/ResponderDirectoryPage";
 import ComingSoon from "@/pages/ComingSoon";
@@ -29,7 +28,7 @@ export const router = createBrowserRouter([
           { path: "/", element: <DashboardPage /> },
           { path: "/map", element: <MapPage /> },
           { path: "/channels", element: <ChannelsPage /> },
-          { path: "/messaging", element: <MessagingPage /> },
+          { path: "/messaging", element: <Navigate to="/channels" replace /> },
           { path: "/responders", element: <ResponderDirectoryPage /> },
           { path: "/responders/:id", element: <ResponderDetailPage /> },
           { path: "/incidents", element: <IncidentsPage /> },

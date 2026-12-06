@@ -168,7 +168,7 @@ export function DispatchPanel({ incident, nearest, nearestLoading, activeRespond
                     {result.dispatch_message === null
                       ? "Saved without a radio message."
                       : result.rf_gateway_offline
-                        ? "RF Gateway is offline: the radio message is queued. Resend it from Messaging once the gateway is back."
+                        ? "RF Gateway is offline: the radio message is queued. Resend it from Channels once the gateway is back."
                         : `Radio message ${result.dispatch_message.transmission_status}.`}
                   </AlertDescription>
                 </Alert>

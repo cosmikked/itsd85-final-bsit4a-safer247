@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { Radio } from "lucide-react";
+import { useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ChannelComposer } from "@/features/channels/ChannelComposer";
 import { ChannelThread } from "@/features/channels/ChannelThread";
 import { ChannelToolbar } from "@/features/channels/ChannelToolbar";
 import type { FeedFilter } from "@/features/channels/feed";
+import { GatewayBanner } from "@/features/channels/GatewayBanner";
 import { useChannelFeed } from "@/features/channels/useChannelFeed";
-import { MessageDetailDialog } from "@/features/messaging/MessageDetailDialog";
-import { useTransmit } from "@/features/messaging/useTransmit";
+import { useGatewayStatus } from "@/features/channels/useGatewayStatus";
+import { MessageDetailDialog } from "@/features/channels/MessageDetailDialog";
+import { useTransmit } from "@/features/channels/useTransmit";
 import { useUrlParams } from "@/hooks/use-url-params";
 
 const KEYS = ["show", "q"] as const;
@@ -17,15 +21,25 @@ export default function ChannelsPage() {
 
   const feed = useChannelFeed(filter, values.q);
   const tx = useTransmit(feed.upsertMessage);
+  const gateway = useGatewayStatus();
+  const composerInput = useRef<HTMLInputElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
     // Fill the viewport under the header so the thread scrolls inside the page, not the page itself.
     <div className="flex h-[calc(100svh-3.5rem-2rem)] flex-col gap-3 sm:h-[calc(100svh-3.5rem-3rem)] lg:h-[calc(100svh-3.5rem-4rem)]">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Channels</h1>
-        <p className="text-sm text-muted-foreground">All Units · incident reports and radio messages</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Channels</h1>
+          <p className="text-sm text-muted-foreground">All Units · incident reports and radio messages</p>
+        </div>
+        <Button variant="outline" onClick={() => composerInput.current?.focus()}>
+          <Radio />
+          Broadcast
+        </Button>
       </div>
+
+      <GatewayBanner status={gateway.status} queued={gateway.queued} />
 
       {tx.notice && (
         <Alert variant={tx.notice.tone === "error" ? "destructive" : "default"} role="status">
@@ -67,6 +81,7 @@ export default function ChannelsPage() {
           onResend={(id) => void tx.resend(id)}
           emptyText={values.q ? "Nothing matches this search." : "No messages or incident reports yet."}
         />
+        <ChannelComposer busy={tx.busy} onSend={tx.send} inputRef={composerInput} />
       </section>
 
       <MessageDetailDialog

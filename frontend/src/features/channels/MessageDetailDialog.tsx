@@ -1,7 +1,7 @@
 import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TxStatusBadge } from "@/features/messaging/TxStatusBadge";
+import { TxStatusBadge } from "@/features/channels/TxStatusBadge";
 import { useApi } from "@/hooks/use-api";
 import { formatDateTime } from "@/lib/format";
 import type { MessageDetail } from "@/types/api";
