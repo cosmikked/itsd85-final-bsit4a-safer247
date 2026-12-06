@@ -1,7 +1,5 @@
 package com.safer247.mobile.ui.onboarding
 
-import android.content.Context
-import android.content.ContextWrapper
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -20,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.ChecksumException
@@ -30,6 +27,7 @@ import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import com.safer247.mobile.ui.findLifecycleOwner
 import java.util.concurrent.Executors
 
 /**
@@ -140,10 +138,4 @@ private class QrAnalyzer(private val onText: (String) -> Unit) : ImageAnalysis.A
             image.close()
         }
     }
-}
-
-private tailrec fun Context.findLifecycleOwner(): LifecycleOwner = when (this) {
-    is LifecycleOwner -> this
-    is ContextWrapper -> baseContext.findLifecycleOwner()
-    else -> error("QrScanner needs to be shown inside an Activity")
 }

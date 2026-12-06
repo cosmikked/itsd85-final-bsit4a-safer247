@@ -53,6 +53,47 @@ object SaferType {
     /** Status strip text: `CABLE · LISTENING`. */
     val Strip = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.5.sp)
 
+    // Larger styles for the onboarding and setup screens (Design canvas, 2026-12).
+
+    /** Page heading under the header: `Scan your ID card`, `Setup`. */
+    val Headline = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.45).sp)
+
+    /** One-line explanation under a headline. */
+    val Lead = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 25.sp)
+
+    /** Explanations inside cards and callouts. */
+    val Detail = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)
+
+    /** Helper and error lines under a field or button. */
+    val Caption = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp)
+
+    /** Text of the 60 dp action buttons. */
+    val ActionLabel = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 20.sp)
+
+    /** Row titles and callout headings. */
+    val RowTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp)
+
+    /** Values in an info row (a name, a team). */
+    val RowValue = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp)
+
+    /** Small pill text: `From ID card`. */
+    val Chip = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp)
+
+    /** Field and card labels: `CALL SIGN`, `PERMISSIONS`. */
+    val Overline = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 1.44.sp)
+
+    /** `SAFER 247` in the onboarding header. */
+    val Brand = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 16.sp, letterSpacing = 1.82.sp)
+
+    /** `STEP 1 OF 2`. */
+    val Step = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.96.sp)
+
+    /** The call sign being typed. */
+    val Field = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = 1.04.sp)
+
+    /** The call sign shown on the identity card. */
+    val CallSignHero = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = 0.8.sp)
+
     /** Section headings in lists and settings: `READING`, `SETUP`. */
     val SectionLabel = TextStyle(fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 1.2.sp)
 }

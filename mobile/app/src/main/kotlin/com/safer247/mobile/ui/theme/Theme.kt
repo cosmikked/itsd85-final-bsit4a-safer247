@@ -21,6 +21,12 @@ object SaferDimens {
     val AppBarHeight = 52.dp
     val TabHeight = 42.dp
     val StripHeight = 30.dp
+
+    // Onboarding and setup screens (Design canvas, 2026-12): roomier than the feed.
+    val PagePad = 20.dp
+    val BigButtonHeight = 60.dp
+    val CardRadius = 14.dp
+    val PanelRadius = 18.dp
 }
 
 private val SaferColorScheme = lightColorScheme(

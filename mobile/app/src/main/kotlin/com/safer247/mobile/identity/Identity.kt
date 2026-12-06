@@ -8,4 +8,10 @@ data class Identity(
     val callSign: String,
     val displayName: String? = null,
     val teamType: String? = null
-)
+) {
+    /**
+     * True for a call sign typed in the manual fallback: it has no name or team, so HQ shows it as
+     * Unregistered. (An ID card always carries a name and team, PRD §5.1.)
+     */
+    val enteredByHand: Boolean get() = displayName == null && teamType == null
+}

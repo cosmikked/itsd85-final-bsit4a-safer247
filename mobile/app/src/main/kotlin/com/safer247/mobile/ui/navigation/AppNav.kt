@@ -40,11 +40,13 @@ import com.safer247.mobile.ui.RadioCheckPanel
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
 import com.safer247.mobile.ui.onboarding.ManualScreen
 import com.safer247.mobile.ui.onboarding.ScanScreen
+import com.safer247.mobile.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.BottomNav
 import com.safer247.mobile.ui.components.BottomNavItem
 import com.safer247.mobile.ui.components.PrimaryButton
+import com.safer247.mobile.ui.components.SaferIcons
 import com.safer247.mobile.ui.components.SecondaryButton
 import com.safer247.mobile.ui.components.SectionLabel
 import com.safer247.mobile.ui.components.StatusStrip
@@ -54,9 +56,9 @@ import com.safer247.mobile.ui.theme.SaferDimens
 import com.safer247.mobile.ui.theme.SaferType
 
 private val bottomItems = listOf(
-    BottomNavItem("FEED", Routes.Feed),
-    BottomNavItem("BEACON", Routes.Beacon),
-    BottomNavItem("SETUP", Routes.Setup)
+    BottomNavItem("FEED", Routes.Feed, SaferIcons.Feed),
+    BottomNavItem("BEACON", Routes.Beacon, SaferIcons.Beacon),
+    BottomNavItem("SETUP", Routes.Setup, SaferIcons.Setup)
 )
 
 /**
@@ -139,7 +141,12 @@ private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, s
             popExitTransition = { ExitTransition.None }
         ) {
             composable(Routes.Onboarding) {
-                ScanScreen(onIdentity = saveIdentity, onManual = { nav.navigate(Routes.OnboardingManual) })
+                ScanScreen(
+                    onIdentity = saveIdentity,
+                    onManual = { nav.navigate(Routes.OnboardingManual) },
+                    // Only a re-scan from Setup can be cancelled; a first launch has nothing to go back to.
+                    onCancel = if (nav.previousBackStackEntry != null) back else null
+                )
             }
             composable(Routes.OnboardingManual) {
                 ManualScreen(onBack = back, onIdentity = saveIdentity)
@@ -158,16 +165,10 @@ private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, s
             composable(Routes.Feed) { FeedPlaceholder(nav) }
             composable(Routes.Beacon) { Placeholder("Beacon", "M.10") }
             composable(Routes.Setup) {
-                // Temporary: shows the stored identity and the re-scan path until the real Setup (M.12).
-                Placeholder("Setup", "M.12") {
-                    (identityState as? IdentityState.Present)?.identity?.let { identity ->
-                        SectionLabel("Call sign")
-                        Text(identity.callSign, style = SaferType.BodyLarge)
-                        identity.displayName?.let { Text(it, style = SaferType.Body) }
-                        identity.teamType?.let { Text("$it team", style = SaferType.Body) }
-                    }
-                    SecondaryButton("RE-SCAN CARD", onClick = { nav.navigate(Routes.Onboarding) })
-                }
+                SetupScreen(
+                    identity = (identityState as? IdentityState.Present)?.identity,
+                    onRescan = { nav.navigate(Routes.Onboarding) }
+                )
             }
             composable(Routes.Find) { Placeholder("Find", "M.12", onBack = back) }
             composable(Routes.QuickMessage) {

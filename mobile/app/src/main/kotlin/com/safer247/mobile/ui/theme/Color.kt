@@ -30,6 +30,21 @@ object SaferColors {
     val Alert = Color(0xFFC21919)
     val AlertText = Color(0xFFA50000)
     val Warning = Color(0xFFCD9C1F) // fill only: fails AA as text on white
+
+    // Tints, borders and camera colours for the onboarding / setup redesign (Design canvas, 2026-12).
+    val AccentTint = Color(0xFFE3EEFA)
+    val AccentTintInk = Color(0xFF0F3C7A) // text on AccentTint, 9:1
+    val WarningTint = Color(0xFFFFF4CC)
+    val WarningBorder = Color(0xFFE5C96E)
+    val AlertTint = Color(0xFFFDEDEA)
+    val AlertBorder = Color(0xFFF2C3BB)
+    val AlertInk = Color(0xFF7B1B12) // heading on AlertTint
+    val AlertMark = Color(0xFFF28571) // red scan brackets on the dark camera view
+    val AllowedInk = Color(0xFF1E6B3A) // "Allowed" text on white
+    val DisabledFill = Color(0xFFE4E4DE)
+    val CameraBg = Color(0xFF1A1A18)
+    val ScanLine = Color(0xFF7FBBF5)
+    val ScanDot = Color(0xFF6FD08C)
 }
 
 /**
