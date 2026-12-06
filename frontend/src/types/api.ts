@@ -183,6 +183,7 @@ export interface AppSettings {
   hq_latitude: number;
   hq_longitude: number;
   tx_delay_ms: number;
+  rf_network_source: string;
 }
 
 export interface LocationSnapshot {
