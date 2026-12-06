@@ -33,7 +33,10 @@ class AprsTx(
         const val FALLBACK_ADDRESSEE = "ALL"
         const val MAX_INFO_BYTES = 256
         const val MAX_PLAIN_MESSAGE_LENGTH = MAX_INFO_BYTES - 11 // ":ALL      :" is 11 bytes
-        const val MAX_BODY_LENGTH = 175
+        /** `[QM]` text budget in printable-ASCII chars (PRD §5). */
+        const val MAX_QM_LENGTH = 175
+        /** `[IR]` description budget in printable-ASCII chars (PRD §5). */
+        const val MAX_IR_LENGTH = 155
         const val MAX_SENDER_LENGTH = 24 // matches backend safer_tag.MAX_SENDER_LENGTH and the PRD §5 byte budget
         const val MAX_REPORT_ID_LENGTH = 12
 
@@ -58,8 +61,10 @@ class AprsTx(
             is Payload.Beacon ->
                 "[BCN|${payload.sender}]"
 
-            is Payload.QuickMessage ->
+            is Payload.QuickMessage -> {
+                requireMaxLength(payload.message, MAX_QM_LENGTH, "Quick message")
                 "[QM|${payload.sender}]${payload.message}"
+            }
 
             is Payload.QuickPhoto ->
                 "[IMG|${payload.sender}]${payload.caption}"
@@ -67,6 +72,7 @@ class AprsTx(
             is Payload.IncidentReport -> {
                 validateTypeName(payload.typeName)
                 validateReportId(payload.reportId)
+                requireMaxLength(payload.description, MAX_IR_LENGTH, "Incident description")
                 val imgFlag = if (payload.hasImage) "|IMG" else ""
                 "[IR|${payload.sender}|${payload.typeName}|${payload.reportId}$imgFlag]${payload.description}"
             }
@@ -200,6 +206,10 @@ class AprsTx(
         require(sender.all { it.code in 0x20..0x7E && it !in FORBIDDEN_SENDER_CHARS }) {
             "Sender must be printable ASCII excluding |, [, ], CR, and LF."
         }
+    }
+
+    private fun requireMaxLength(text: String, max: Int, label: String) {
+        require(text.length <= max) { "$label must be at most $max characters (actual: ${text.length})." }
     }
 
     private fun validateTypeName(typeName: String) {
