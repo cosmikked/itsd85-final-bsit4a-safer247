@@ -3,6 +3,7 @@ package com.safer247.mobile.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ fun SecondaryButton(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.5.dp, if (enabled) SaferColors.Ink else SaferColors.Grey400),
+        contentPadding = PaddingValues(horizontal = 12.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = SaferColors.White,
             contentColor = SaferColors.Ink,
@@ -65,7 +67,8 @@ fun SecondaryButton(
             disabledContentColor = SaferColors.Grey600
         )
     ) {
-        Text(text, style = SaferType.Label)
+        // One word on one line; the button grows with the text instead of wrapping it.
+        Text(text, style = SaferType.Label, maxLines = 1, softWrap = false)
     }
 }
 
