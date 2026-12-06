@@ -46,6 +46,9 @@ import com.safer247.mobile.data.DispatchStateStore
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.data.TxStatus
 import com.safer247.mobile.location.LocationProvider
+import com.safer247.mobile.radio.BeaconSchedule
+import com.safer247.mobile.radio.BeaconScheduler
+import com.safer247.mobile.radio.BeaconState
 import com.safer247.mobile.radio.RadioRepository
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.PrimaryButton
@@ -146,6 +149,17 @@ fun FeedScreen(
         }
     }
 
+    // The strip's right side: `BEACON OFF`, or `BEACON ON · 22 MIN`, refreshed every 30 s while repeating.
+    val beacon by BeaconScheduler.state.collectAsState()
+    var beaconNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(beacon) {
+        beaconNow = System.currentTimeMillis()
+        while (beacon is BeaconState.Repeating) {
+            delay(30_000L)
+            beaconNow = System.currentTimeMillis()
+        }
+    }
+
     val listening = rxState is RxState.Listening || rxState is RxState.MutedForTx
     // Half-duplex channel: say plainly when someone else is on the air (do not talk over them) or
     // when we are. "Busy" only means a carrier tone is being heard right now.
@@ -161,7 +175,7 @@ fun FeedScreen(
     Column(Modifier.fillMaxSize().background(SaferColors.Screen)) {
         AppBar(title = "Channel", actionLabel = "FIND", onAction = onFind)
         FeedTabs(selected = tab, reportCount = reports?.size ?: 0, onSelect = { tab = it })
-        StatusStrip(left = strip, right = "BEACON OFF", dotColor = dot)
+        StatusStrip(left = strip, right = BeaconSchedule.stripText(beacon, beaconNow), dotColor = dot)
         if (!mic.granted) AlertBanner("Microphone is off. You will not hear the radio.", "TURN ON", mic.request)
         txError?.let { AlertBanner(it, "DISMISS", RadioRepository::dismissTxError) }
         pinned?.let { card ->

@@ -34,6 +34,7 @@ import com.safer247.mobile.identity.IdentityRepository
 import com.safer247.mobile.identity.IdentityState
 import com.safer247.mobile.data.DispatchStateStore
 import com.safer247.mobile.data.MessageStore
+import com.safer247.mobile.ui.beacon.BeaconScreen
 import com.safer247.mobile.ui.feed.FeedScreen
 import com.safer247.mobile.ui.message.QuickMessageScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
@@ -200,7 +201,10 @@ private fun AppNavHost(
                     }
                 )
             }
-            composable(Routes.Beacon) { Placeholder("Beacon", "M.10") }
+            composable(Routes.Beacon) {
+                val callSign = (identityState as? IdentityState.Present)?.identity?.callSign
+                if (callSign != null) BeaconScreen(callSign = callSign)
+            }
             composable(Routes.Setup) {
                 SetupScreen(
                     identity = (identityState as? IdentityState.Present)?.identity,

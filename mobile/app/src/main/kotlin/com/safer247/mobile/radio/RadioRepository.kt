@@ -142,6 +142,33 @@ object RadioRepository {
             )
         }
 
+    /**
+     * Plays one position beacon (`[BCN|<sender>]` carrying [fix], with the fix's own time) and returns when it
+     * is done: true if it went out, false if the audio failed or another send is already in progress.
+     * A beacon is not a message, so nothing is saved to the Feed; [BeaconScheduler] records the result.
+     * The radio is muted for the playback plus [AfskConfig.TX_MUTE_TAIL_MS], like every send.
+     */
+    suspend fun sendBeacon(sender: String, fix: PositionFix): Boolean {
+        if (!_isTransmitting.compareAndSet(false, true)) return false
+        return try {
+            transmitter.transmitPayload(
+                payload = Payload.Beacon(sender),
+                location = GeoPoint(fix.latitude, fix.longitude),
+                timestamp = Instant.ofEpochMilli(fix.atMillis),
+                setRxMuted = { muted -> receiver.mutedForTx = muted },
+                muteTailMs = AfskConfig.TX_MUTE_TAIL_MS
+            )
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("RadioRepository", "Beacon send failed", e)
+            false
+        } finally {
+            _isTransmitting.value = false
+        }
+    }
+
     /** The shared send: [record] saves the SENDING row and returns its id. */
     private fun launchSend(
         payload: Payload,

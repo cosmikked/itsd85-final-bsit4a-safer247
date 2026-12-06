@@ -54,6 +54,9 @@ class RadioForegroundService : Service() {
 
         private const val WAKELOCK_TAG = "safer247:RadioRxWakeLock"
 
+        /** Sent by the notification's STOP BEACON button. */
+        private const val ACTION_STOP_BEACON = "com.safer247.mobile.action.STOP_BEACON"
+
         fun start(context: Context) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED
@@ -82,6 +85,11 @@ class RadioForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_BEACON) {
+            // The notification button: stop beaconing, keep listening.
+            BeaconScheduler.stop()
+            return START_NOT_STICKY
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -93,7 +101,8 @@ class RadioForegroundService : Service() {
         val initialNotification = buildOngoingNotification(
             rxState = RadioRepository.rxState.value,
             receivedCount = RadioRepository.receivedCount.value,
-            lastSender = RadioRepository.lastReceivedSender.value
+            lastSender = RadioRepository.lastReceivedSender.value,
+            beaconLabel = BeaconScheduler.notificationLabelNow()
         )
 
         try {
@@ -101,7 +110,7 @@ class RadioForegroundService : Service() {
                 this,
                 ONGOING_NOTIFICATION_ID,
                 initialNotification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                foregroundTypes()
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to promote RadioForegroundService to foreground", e)
@@ -126,6 +135,7 @@ class RadioForegroundService : Service() {
         notificationObserverJob?.cancel()
         packetAlertJob?.cancel()
         RadioRepository.stopReceiving()
+        BeaconScheduler.stop()
         releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
@@ -139,11 +149,12 @@ class RadioForegroundService : Service() {
                 combine(
                     RadioRepository.rxState,
                     RadioRepository.receivedCount,
-                    RadioRepository.lastReceivedSender
-                ) { state, count, lastSender ->
-                    Triple(state, count, lastSender)
-                }.collect { (state, count, lastSender) ->
-                    updateOngoingNotification(state, count, lastSender)
+                    RadioRepository.lastReceivedSender,
+                    BeaconScheduler.notificationLabel
+                ) { state, count, lastSender, beaconLabel ->
+                    OngoingInfo(state, count, lastSender, beaconLabel)
+                }.collect { info ->
+                    updateOngoingNotification(info.rxState, info.receivedCount, info.lastSender, info.beaconLabel)
                 }
             }
         }
@@ -188,10 +199,39 @@ class RadioForegroundService : Service() {
         manager.createNotificationChannel(incomingChannel)
     }
 
+    /** What the ongoing notification shows; [beaconLabel] is null when not beaconing. */
+    private data class OngoingInfo(
+        val rxState: RxState,
+        val receivedCount: Int,
+        val lastSender: String?,
+        val beaconLabel: String?
+    )
+
+    /**
+     * Always the microphone; also the location type once location permission is granted, so the repeating
+     * beacon can read the position with the screen off. Declaring `location` without the permission would
+     * crash on Android 14, so it is added only when granted. Starting the service again (the Beacon tab does,
+     * after the user grants location) updates the type.
+     */
+    private fun foregroundTypes(): Int {
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        val located =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (located) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        return types
+    }
+
+    private fun createStopBeaconPendingIntent(): PendingIntent {
+        val intent = Intent(this, RadioForegroundService::class.java).setAction(ACTION_STOP_BEACON)
+        return PendingIntent.getService(this, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
     private fun buildOngoingNotification(
         rxState: RxState,
         receivedCount: Int,
-        lastSender: String?
+        lastSender: String?,
+        beaconLabel: String? = null
     ): Notification {
         val statusText = when (rxState) {
             RxState.Idle -> "Starting APRS receiver..."
@@ -208,27 +248,30 @@ class RadioForegroundService : Service() {
             is RxState.Error -> "Audio issue: ${rxState.message}"
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_LISTENER_ID)
+        val text = if (beaconLabel != null) "$statusText · $beaconLabel" else statusText
+        val builder = NotificationCompat.Builder(this, CHANNEL_LISTENER_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("SAFER 247 Receiver Active")
-            .setContentText(statusText)
+            .setContentText(text)
             .setContentIntent(createLaunchPendingIntent())
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        if (beaconLabel != null) builder.addAction(0, "STOP BEACON", createStopBeaconPendingIntent())
+        return builder.build()
     }
 
     @SuppressLint("MissingPermission")
     private fun updateOngoingNotification(
         rxState: RxState,
         receivedCount: Int,
-        lastSender: String?
+        lastSender: String?,
+        beaconLabel: String?
     ) {
         if (!canPostNotifications()) return
-        val notification = buildOngoingNotification(rxState, receivedCount, lastSender)
+        val notification = buildOngoingNotification(rxState, receivedCount, lastSender, beaconLabel)
         NotificationManagerCompat.from(this).notify(ONGOING_NOTIFICATION_ID, notification)
     }
 
