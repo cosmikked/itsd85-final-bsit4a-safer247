@@ -30,6 +30,8 @@ class IncidentTypeOut(BaseModel):
     description: str | None
     color_hex: str
     is_system: bool
+    # How many incident reports use this type; the UI disables Delete when it is above zero.
+    incident_count: int = 0
 
 
 class IncidentTypeListResponse(BaseModel):
@@ -56,6 +58,24 @@ class IncidentTypeUpdateRequest(BaseModel):
 
     description: str | None = Field(default=None, max_length=300)
     color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+def _usage_counts(db: Session, type_ids: list[int]) -> dict[int, int]:
+    """Incident-report count per type id in one grouped query (types with none are absent)."""
+    if not type_ids:
+        return {}
+    rows = db.execute(
+        select(IncidentReport.incident_type_id, func.count())
+        .where(IncidentReport.incident_type_id.in_(type_ids))
+        .group_by(IncidentReport.incident_type_id)
+    ).all()
+    return {int(type_id): int(count) for type_id, count in rows}
+
+
+def _to_out(item: IncidentType, db: Session) -> IncidentTypeOut:
+    out = IncidentTypeOut.model_validate(item)
+    out.incident_count = _usage_counts(db, [item.id]).get(item.id, 0)
+    return out
 
 
 @router.get("", response_model=IncidentTypeListResponse)
@@ -96,7 +116,12 @@ def list_incident_types(
         .offset(params.offset)
         .limit(params.limit)
     ).all()
-    data = [IncidentTypeOut.model_validate(row).model_dump(mode="json") for row in rows]
+    counts = _usage_counts(db, [row.id for row in rows])
+    data = []
+    for row in rows:
+        out = IncidentTypeOut.model_validate(row)
+        out.incident_count = counts.get(row.id, 0)
+        data.append(out.model_dump(mode="json"))
     return build_list_response(data, total=total, page=params.page, limit=params.limit)
 
 
@@ -110,7 +135,7 @@ def get_incident_type(
     item = db.get(IncidentType, type_id)
     if item is None:
         raise ApiError(404, "NOT_FOUND", "Incident type not found.")
-    return IncidentTypeOut.model_validate(item)
+    return _to_out(item, db)
 
 
 @router.post("", response_model=IncidentTypeOut, status_code=201)
@@ -177,7 +202,7 @@ def update_incident_type(
 
     db.commit()
     db.refresh(item)
-    return IncidentTypeOut.model_validate(item)
+    return _to_out(item, db)
 
 
 @router.delete("/{type_id}", status_code=204)

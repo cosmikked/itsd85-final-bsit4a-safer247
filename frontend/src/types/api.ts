@@ -102,6 +102,8 @@ export interface IncidentType {
   description: string | null;
   color_hex: string;
   is_system: boolean;
+  /** Incident reports using this type; a custom type can only be deleted at 0. */
+  incident_count: number;
 }
 
 export interface Barangay {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ColorField } from "@/components/ColorField";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, ApiClientError } from "@/lib/api";
@@ -105,17 +105,7 @@ export function UnlistedTypeAlert({ incident, types, isAdmin, onChanged }: Props
               Future radio reports using this name will match it automatically.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center gap-3">
-            <Label htmlFor="type-color">Colour</Label>
-            <Input
-              id="type-color"
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className="h-9 w-16 p-1"
-            />
-            <span className="tabular text-xs text-muted-foreground">{color.toUpperCase()}</span>
-          </div>
+          <ColorField id="type-color" label="Colour" value={color} onChange={setColor} />
           <div aria-live="polite">{error && <p className="text-xs text-destructive">{error}</p>}</div>
           <DialogFooter>
             <Button variant="ghost" disabled={pending} onClick={() => setPromoteOpen(false)}>

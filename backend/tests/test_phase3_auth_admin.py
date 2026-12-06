@@ -182,6 +182,11 @@ def test_incident_types_crud_and_protected_defaults() -> None:
     assert types_resp.status_code == 200
     fire = next(t for t in types_resp.json()["data"] if t["name"] == "Fire")
     assert fire["is_system"] is True
+    # Every type reports how many incident reports use it (zero or more, never missing).
+    counts = [t["incident_count"] for t in types_resp.json()["data"]]
+    assert all(isinstance(c, int) and c >= 0 for c in counts)
+    fire_detail = client.get(f"/api/v1/incident-types/{fire['id']}", headers=headers).json()
+    assert fire_detail["incident_count"] == fire["incident_count"]
     assert (
         client.patch(
             f"/api/v1/incident-types/{fire['id']}",
@@ -219,6 +224,7 @@ def test_incident_types_crud_and_protected_defaults() -> None:
         assert create_resp.headers["Location"] == f"/api/v1/incident-types/{created_type_id}"
         assert created["color_hex"] == "#7C3AED"
         assert created["is_system"] is False
+        assert created["incident_count"] == 0
 
         # Immutable `name` rejected with 422
         assert (

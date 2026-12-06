@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { RequireAuth, RequireRole } from "@/auth/guards";
 import { AppShell } from "@/components/layout/AppShell";
+import IncidentTypesPage from "@/features/admin/incidentTypes/IncidentTypesPage";
 import UsersPage from "@/features/admin/users/UsersPage";
 import DashboardPage from "@/features/dashboard/DashboardPage";
 import IncidentDetailPage from "@/features/incidents/detail/IncidentDetailPage";
@@ -44,8 +45,7 @@ export const router = createBrowserRouter([
             element: <RequireRole role="admin" />,
             children: [
               { path: "/admin/users", element: <UsersPage /> },
-              // Still to build: Incident Types.
-              { path: "/admin/incident-types", element: <ComingSoon /> },
+              { path: "/admin/incident-types", element: <IncidentTypesPage /> },
             ],
           },
           { path: "*", element: <ComingSoon /> },
