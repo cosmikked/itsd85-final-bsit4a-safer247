@@ -1,4 +1,5 @@
 import { GatewayStatusCard } from "@/features/rfgateway/GatewayStatusCard";
+import { MicCard } from "@/features/rfgateway/MicCard";
 import { WavTester } from "@/features/rfgateway/WavTester";
 
 export default function RfGatewayPage() {
@@ -9,6 +10,7 @@ export default function RfGatewayPage() {
         <p className="text-sm text-muted-foreground">Radio modem health and an audio test for the decode path.</p>
       </div>
       <GatewayStatusCard />
+      <MicCard />
       <WavTester />
     </div>
   );
