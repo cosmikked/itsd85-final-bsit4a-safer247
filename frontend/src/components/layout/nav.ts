@@ -35,7 +35,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/incidents", label: "Incidents", icon: ShieldAlert },
       { to: "/map", label: "Map", icon: Map },
       { to: "/responders", label: "Responders", icon: Users },
-      { to: "/channels", label: "Channels", icon: MessagesSquare },
+      { to: "/channels", label: "Channel", icon: MessagesSquare },
       { to: "/templates", label: "Templates", icon: FileText },
       { to: "/rf-gateway", label: "RF Gateway", icon: Radio },
     ],

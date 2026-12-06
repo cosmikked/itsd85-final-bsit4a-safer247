@@ -107,6 +107,17 @@ def test_messages_send_and_resend_with_t3_fallback(monkeypatch: pytest.MonkeyPat
         assert resend_body["message"]["transmission_status"] == "queued"
         assert resend_body["message"]["attempt_count"] == 2
         assert len(resend_body["message"]["attempts"]) == 2
+
+        # 3. The list carries every attempt too, so the Channels thread can show one bubble each
+        list_resp = client.get(
+            "/api/v1/messages",
+            headers=disp_headers,
+            params={"q": "Test broadcast to all units"},
+        )
+        assert list_resp.status_code == 200
+        listed = next(m for m in list_resp.json()["data"] if m["id"] == created_msg_id)
+        assert [a["attempt_number"] for a in listed["attempts"]] == [1, 2]
+        assert [a["status"] for a in listed["attempts"]] == ["audio_complete", "queued"]
     finally:
         if created_msg_id is not None:
             with get_session_factory()() as db:

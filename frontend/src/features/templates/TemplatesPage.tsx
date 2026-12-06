@@ -54,7 +54,7 @@ export default function TemplatesPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Advisory Templates</h1>
-          <p className="text-sm text-muted-foreground">Reusable broadcasts that appear as quick replies in Channels.</p>
+          <p className="text-sm text-muted-foreground">Reusable broadcasts that appear as quick replies in Channel.</p>
         </div>
         <Button
           onClick={() => {

@@ -1,4 +1,4 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, RotateCw } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,37 +62,48 @@ function IncomingBubble({ m, onOpen }: { m: Message; onOpen: (id: string) => voi
 }
 
 function OutgoingBubble({
-  m,
+  item,
   busy,
   onOpen,
   onResend,
 }: {
-  m: Message;
+  item: Extract<FeedItem, { type: "message" }>;
   busy: boolean;
   onOpen: (id: string) => void;
   onResend: (id: string) => void;
 }) {
-  // Radio has no delivery receipt, so a sent message can be re-aired too. Only an in-flight one can't.
-  const resendable = m.transmission_status !== "preparing" && m.transmission_status !== "sending";
+  const { message: m, status, at, latest } = item;
+  // Radio has no delivery receipt, so a sent message can be re-aired too. Only the newest copy offers it,
+  // and not while it is still in flight.
+  const resendable = latest && status !== "preparing" && status !== "sending";
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={() => onOpen(m.id)}
-        aria-label={`Your message: ${m.body}. Open details`}
-        className="max-w-[85%] rounded-lg rounded-br-sm border border-primary/20 bg-primary-soft px-3 py-2 text-left text-sm wrap-anywhere whitespace-pre-wrap text-on-primary-soft hover:bg-primary-soft/70"
-      >
-        {m.body}
-      </button>
-      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <span>{m.sender_username ?? "HQ"}</span>
-        <span className="tabular">{formatHm(m.created_at)}</span>
-        <TxStatusBadge status={m.transmission_status} />
+      <div className="flex max-w-[85%] items-center gap-1">
         {resendable && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResend(m.id)}>
-            Resend
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onResend(m.id)}
+            aria-label="Resend message"
+            title="Resend"
+          >
+            <RotateCw />
           </Button>
         )}
+        <button
+          type="button"
+          onClick={() => onOpen(m.id)}
+          aria-label={`Your message: ${m.body}. Open details`}
+          className="min-w-0 rounded-lg rounded-br-sm border border-primary/20 bg-primary-soft px-3 py-2 text-left text-sm wrap-anywhere whitespace-pre-wrap text-on-primary-soft hover:bg-primary-soft/70"
+        >
+          {m.body}
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span>{m.sender_username ?? "HQ"}</span>
+        <span className="tabular">{formatHm(at)}</span>
+        <TxStatusBadge status={status} />
       </div>
     </div>
   );
@@ -219,7 +230,7 @@ export function ChannelThread({
               {item.type === "incident" ? (
                 <IncidentCard incident={item.incident} />
               ) : item.message.direction === "outgoing" ? (
-                <OutgoingBubble m={item.message} busy={busy} onOpen={onOpenMessage} onResend={onResend} />
+                <OutgoingBubble item={item} busy={busy} onOpen={onOpenMessage} onResend={onResend} />
               ) : (
                 <IncomingBubble m={item.message} onOpen={onOpenMessage} />
               )}

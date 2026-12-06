@@ -6,7 +6,7 @@ import {
   isHiddenKind,
   matchesQuery,
   mergeItems,
-  messageItem,
+  messageItems,
   type FeedFilter,
   type FeedItem,
 } from "@/features/channels/feed";
@@ -29,7 +29,7 @@ async function fetchPage(source: Source, q: string, before: string | null): Prom
     const res = await api.get<ListEnvelope<Message>>(
       `/messages${buildQuery({ limit: PAGE, sort: "-created_at", q, exclude_kind: HIDDEN_KINDS, date_to: before })}`,
     );
-    return { items: res.data.map(messageItem), count: res.data.length, oldest: res.data.at(-1)?.created_at ?? null };
+    return { items: res.data.flatMap(messageItems), count: res.data.length, oldest: res.data.at(-1)?.created_at ?? null };
   }
   const res = await api.get<ListEnvelope<IncidentReport>>(
     `/incident-reports${buildQuery({ limit: PAGE, sort: "-reported_at", q, date_to: before })}`,
@@ -126,9 +126,9 @@ export function useChannelFeed(filter: FeedFilter, q: string) {
   const upsertMessage = useCallback((message: Message) => {
     const { filter: f, q: query } = live.current;
     if (f === "incidents" || isHiddenKind(message)) return;
-    const item = messageItem(message);
-    if (!matchesQuery(item, query)) return;
-    setItems((prev) => mergeItems(prev, [item]));
+    const rows = messageItems(message).filter((item) => matchesQuery(item, query));
+    if (rows.length === 0) return;
+    setItems((prev) => mergeItems(prev, rows));
   }, []);
 
   const upsertIncident = useCallback((incident: IncidentReport) => {

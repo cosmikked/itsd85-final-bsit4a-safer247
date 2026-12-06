@@ -61,7 +61,7 @@ export function WavTester() {
         <CardTitle>Test With A Recording</CardTitle>
         <CardDescription>
           Upload a WAV file to check the decode path without a microphone. The packets are saved for real, so they show up
-          in Channels and on the Map.
+          in Channel and on the Map.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

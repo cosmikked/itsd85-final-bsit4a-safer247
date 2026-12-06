@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type FormEvent, type RefObject } from "react";
+import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, ChevronDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,10 +29,10 @@ function validate(body: string): string | null {
 interface Props {
   busy: boolean;
   onSend: (p: SendPayload) => Promise<boolean>;
-  inputRef: RefObject<HTMLInputElement | null>;
 }
 
-export function ChannelComposer({ busy, onSend, inputRef }: Props) {
+export function ChannelComposer({ busy, onSend }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState("");
   const [mode, setMode] = useState<GpsMode>("hq");
   const [pin, setPin] = useState<[number, number] | null>(null);

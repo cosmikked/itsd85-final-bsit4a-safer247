@@ -78,7 +78,7 @@ class MessageOut(BaseModel):
 
 
 class MessageDetailOut(MessageOut):
-    """Message detail including full TX attempt history."""
+    """Message including full TX attempt history."""
 
     attempts: list[MessageAttemptOut]
 
@@ -86,7 +86,7 @@ class MessageDetailOut(MessageOut):
 class MessageListResponse(BaseModel):
     """Paginated messages list envelope."""
 
-    data: list[MessageOut]
+    data: list[MessageDetailOut]
     meta: dict[str, int]
 
 
@@ -165,16 +165,20 @@ def _fetch_message_detail(db: Session, message_id: uuid.UUID) -> MessageDetailOu
     )
     if row is None:
         raise ApiError(404, "NOT_FOUND", "Message not found.")
-    attempts = db.scalars(
+    return _with_attempts(db, [row])[0]
+
+
+def _with_attempts(db: Session, rows: list[Any]) -> list[MessageDetailOut]:
+    """Attach TX attempt history to each row, using one query for the whole page."""
+    messages = [_row_to_message_out(row) for row in rows]
+    grouped: dict[uuid.UUID, list[MessageAttemptOut]] = {m.id: [] for m in messages}
+    for attempt in db.scalars(
         select(MessageTransmissionAttempt)
-        .where(MessageTransmissionAttempt.message_id == message_id)
+        .where(MessageTransmissionAttempt.message_id.in_(list(grouped)))
         .order_by(MessageTransmissionAttempt.attempt_number.asc())
-    ).all()
-    base = _row_to_message_out(row)
-    return MessageDetailOut(
-        **base.model_dump(),
-        attempts=[MessageAttemptOut.model_validate(a) for a in attempts],
-    )
+    ):
+        grouped[attempt.message_id].append(MessageAttemptOut.model_validate(attempt))
+    return [MessageDetailOut(**m.model_dump(), attempts=grouped[m.id]) for m in messages]
 
 
 @router.get("", response_model=MessageListResponse)
@@ -242,7 +246,7 @@ def list_messages(
         .mappings()
         .all()
     )
-    data = [_row_to_message_out(row).model_dump(mode="json") for row in rows]
+    data = [m.model_dump(mode="json") for m in _with_attempts(db, rows)]
     return build_list_response(data, total=total, page=params.page, limit=params.limit)
 
 

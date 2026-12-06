@@ -60,7 +60,7 @@ export function explainIngest(r: RfAudioIngestResult): Explanation {
       beacons ? plural(beacons, "beacon") : null,
     ].filter((p): p is string => p !== null);
     const links: Explanation["links"] = [];
-    if (messages || incidents) links.push({ to: "/channels", label: "Open Channels" });
+    if (messages || incidents) links.push({ to: "/channels", label: "Open Channel" });
     if (incidents) links.push({ to: "/incidents", label: "Open Incidents" });
     if (beacons || incidents) links.push({ to: "/map", label: "Open Map" });
     return { tone: "success", headline: `Saved ${parts.join(", ")}`, lines: extra, links };
@@ -83,7 +83,7 @@ export function explainIngest(r: RfAudioIngestResult): Explanation {
       tone: "info",
       headline: "Already saved, so nothing new was added",
       lines: ["This audio was decoded before. To test again, use a different recording or a new report ID.", ...extra],
-      links: [{ to: "/channels", label: "Open Channels" }],
+      links: [{ to: "/channels", label: "Open Channel" }],
     };
   }
 

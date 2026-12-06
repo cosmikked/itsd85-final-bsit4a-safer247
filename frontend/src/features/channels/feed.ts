@@ -1,19 +1,37 @@
-import type { IncidentReport, Message } from "@/types/api";
+import type { IncidentReport, Message, TransmissionStatus } from "@/types/api";
 
 export type FeedFilter = "all" | "incidents" | "messages";
 
-/** One row in the channel: a radio message or an incident report card. */
+/** One row in the channel: one transmission of a radio message, or an incident report card. */
 export type FeedItem =
-  | { type: "message"; key: string; at: string; message: Message }
+  | { type: "message"; key: string; at: string; message: Message; status: TransmissionStatus; latest: boolean }
   | { type: "incident"; key: string; at: string; incident: IncidentReport };
 
 /** Packet kinds that never show as chat: beacons are on the map, incident packets are shown as cards. */
 export const HIDDEN_KINDS = "beacon,incident_report";
 
-export function messageItem(message: Message): FeedItem {
-  // Outgoing rows keep `created_at` so a resend never makes the bubble jump to the bottom.
-  const at = message.direction === "incoming" ? (message.received_at ?? message.created_at) : message.created_at;
-  return { type: "message", key: `m:${message.id}`, at, message };
+/**
+ * An outgoing message gets one row per transmission attempt, so a resend appears again at its own time
+ * and the earlier rows stay as the record. Incoming messages get a single row.
+ */
+export function messageItems(message: Message): FeedItem[] {
+  const key = `m:${message.id}`;
+  const status = message.transmission_status;
+  if (message.direction === "incoming" || message.attempts.length === 0) {
+    const at = message.received_at ?? message.created_at;
+    return [{ type: "message", key, at, message, status, latest: true }];
+  }
+  return message.attempts.map((attempt, i) => {
+    const latest = i === message.attempts.length - 1;
+    return {
+      type: "message",
+      key: `${key}:${attempt.attempt_number}`,
+      at: attempt.attempted_at,
+      message,
+      status: latest ? status : (attempt.status as TransmissionStatus),
+      latest,
+    };
+  });
 }
 
 export function incidentItem(incident: IncidentReport): FeedItem {

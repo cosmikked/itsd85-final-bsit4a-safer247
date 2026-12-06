@@ -73,7 +73,7 @@ export function GatewayStatusCard() {
           <p role="status" className="rounded-md border bg-danger-soft p-3 text-sm text-on-danger-soft">
             The gateway is unreachable. Messages you send are saved as queued instead of being lost. When it is back, open{" "}
             <Link to="/channels" className="font-medium underline">
-              Channels
+              Channel
             </Link>{" "}
             and press Resend on each queued message.
           </p>
@@ -82,7 +82,7 @@ export function GatewayStatusCard() {
           <p role="status" className="rounded-md border bg-warning-soft p-3 text-sm text-on-warning-soft">
             {health.queued} {health.queued === 1 ? "message is" : "messages are"} waiting to be sent. Open{" "}
             <Link to="/channels" className="font-medium underline">
-              Channels
+              Channel
             </Link>{" "}
             and press Resend.
           </p>

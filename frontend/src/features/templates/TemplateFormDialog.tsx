@@ -101,7 +101,7 @@ export function TemplateFormDialog({ open, onOpenChange, template, categories, o
         <DialogHeader>
           <DialogTitle>{editing ? "Edit Template" : "New Template"}</DialogTitle>
           <DialogDescription>
-            A reusable broadcast. It appears as a quick reply in Channels and fills the message box when picked.
+            A reusable broadcast. It appears as a quick reply in Channel and fills the message box when picked.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">

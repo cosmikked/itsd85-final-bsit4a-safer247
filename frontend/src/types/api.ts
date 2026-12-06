@@ -266,6 +266,7 @@ export interface Message {
   sent_at: string | null;
   received_at: string | null;
   created_at: string;
+  attempts: MessageAttempt[];
 }
 
 export interface MessageAttempt {
@@ -277,9 +278,8 @@ export interface MessageAttempt {
   attempted_at: string;
 }
 
-export interface MessageDetail extends Message {
-  attempts: MessageAttempt[];
-}
+/** `GET /messages/{id}` returns the same shape as a list row. */
+export type MessageDetail = Message;
 
 export interface MessageTxResponse {
   message: MessageDetail;
