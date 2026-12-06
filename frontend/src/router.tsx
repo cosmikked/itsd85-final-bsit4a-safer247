@@ -44,11 +44,8 @@ export const router = createBrowserRouter([
             element: <RequireRole role="admin" />,
             children: [
               { path: "/admin/users", element: <UsersPage /> },
-              // Still to build: Barangays and Incident Types.
-              ...["/admin/barangays", "/admin/incident-types"].map((path) => ({
-                path,
-                element: <ComingSoon />,
-              })),
+              // Still to build: Incident Types.
+              { path: "/admin/incident-types", element: <ComingSoon /> },
             ],
           },
           { path: "*", element: <ComingSoon /> },

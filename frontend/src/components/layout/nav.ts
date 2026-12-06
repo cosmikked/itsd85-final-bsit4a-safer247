@@ -2,7 +2,6 @@ import {
   FileText,
   LayoutDashboard,
   Map,
-  MapPinned,
   MessagesSquare,
   Radio,
   Settings,
@@ -46,7 +45,6 @@ export const NAV_GROUPS: NavGroup[] = [
     role: "admin",
     items: [
       { to: "/admin/users", label: "Users", icon: UserCog },
-      { to: "/admin/barangays", label: "Barangays", icon: MapPinned },
       { to: "/admin/incident-types", label: "Incident Types", icon: Tags },
     ],
   },

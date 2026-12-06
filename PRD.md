@@ -35,7 +35,7 @@ The system reconciles **offline RF field communication** with **modern web deplo
 - **Simple Incident Lifecycle & Dispatch** (`open → dispatched → resolved` | `dismissed`; dispatching *is* the human verification step), single assignee with reassign, operational notes, CSV/PDF exports.
 - **Field Responder Onboarding & Registry** (Admin-managed onboarding with a printable **identity-only Personal Onboarding QR** (`S247:1`), hidden manual call-sign fallback on mobile, UPPERCASE normalized immutable call signs, automatic flagging of **Unregistered** RF call signs, and call-sign-keyed peer auto-discovery on mobile).
 - **Two-Way APRS Broadcast Messaging & Advisory Templates** (side screen; `≤ 175` char `[QM]` / `≤ 155` char `[IR]` AX.25 budget, fixed `S247` AX.25 network source filter, HQ or Map Pin GPS, Resend/Retransmit, plus convention-based `DISPATCH <CALL_SIGN>:` mobile alert & **optional** 1-tap `ACK <RPT_CODE>` reply).
-- **Incident Type, User & Barangay Administration** (Admin-only back-office). **Incident Types:** mobile ships **5 fixed baseline types + `Other`** (free text, 1–24 chars); the web keeps admin CRUD over `incident_types` (5 `is_system = true` baselines `Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide` are protected; custom names immutable; hard-delete only unused custom types). Incoming `<TYPE_NAME>` is matched **case-insensitively** against `incident_types.name` (plus legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases); no match → kept as **`Unlisted: <name>`** for the dispatcher to reclassify. **No catalog sync to phones.** **Barangays** are read-only reference data (admin may edit `name` / `area_km2` only).
+- **Incident Type & User Administration** (Admin-only back-office). **Incident Types:** mobile ships **5 fixed baseline types + `Other`** (free text, 1–24 chars); the web keeps admin CRUD over `incident_types` (5 `is_system = true` baselines `Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide` are protected; custom names immutable; hard-delete only unused custom types). Incoming `<TYPE_NAME>` is matched **case-insensitively** against `incident_types.name` (plus legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases); no match → kept as **`Unlisted: <name>`** for the dispatcher to reclassify. **No catalog sync to phones.** **Barangays** are seeded read-only reference data shown on the Live Map and used for filters and auto-resolution; there is no web screen for them (the admin-only `PATCH` of `name` / `area_km2` exists on the API only).
 - **RF Gateway Graceful Fallback (`T3`):** Clear offline banner and safe message queueing if `rf-gateway` is unavailable.
 - **Full ITSD 85 DevOps & Quality Baseline:** REST `/api/v1/*`, OpenAPI 3 (`/api/docs` + `docs/03-api/openapi.yaml`), `GET /api/health`, Argon2 + JWT Bearer auth, login rate limiting, automated backend (`≥ 60%` coverage) & frontend tests, linting, Caddy reverse proxy, Cloudflare Tunnel, GitHub Actions CI/CD, and DB backup/restore procedure.
 
@@ -81,7 +81,7 @@ The system reconciles **offline RF field communication** with **modern web deplo
 | --- | --- | --- | --- |
 | **`responder`** | Android Mobile App (`../mobile/`) | Firefighter, medic, or rescue volunteer in the field | Operates offline over RF/acoustic audio; scans the Admin-issued Onboarding QR (or types the call sign as a fallback); sends Incident Reports, Quick Messages, and one-shot or timed-repeat Location Beacons; receives Command Center broadcasts and `DISPATCH` alerts (optional 1-tap ACK). |
 | **`dispatcher`** | Command Center Web App | LDRRMO Radio Operator / 911 Dispatcher | Monitors live incoming RF packets via the always-on Acoustic Mic Bridge; triages incidents (dispatch or dismiss); picks a PostGIS-ranked nearest responder and dispatches/reassigns; tracks responder beacon trails; resolves incidents; logs operational notes; sends broadcasts; exports reports. |
-| **`admin`** | Command Center Web App | DRRMO Operations Chief / IT Admin | Holds full operational access plus exclusive administrative ownership: creates/manages Web User accounts & roles, onboards Field Responders (issuing official call signs, printing Onboarding QR cards & approving unregistered call signs), manages Incident Types, edits barangay names/areas, performs hard deletes, and configures HQ coordinates. |
+| **`admin`** | Command Center Web App | DRRMO Operations Chief / IT Admin | Holds full operational access plus exclusive administrative ownership: creates/manages Web User accounts & roles, onboards Field Responders (issuing official call signs, printing Onboarding QR cards & approving unregistered call signs), manages Incident Types, performs hard deletes, and configures HQ coordinates. |
 
 ### 3.2 Server-Enforced RBAC Permissions Matrix
 
@@ -101,7 +101,7 @@ The system reconciles **offline RF field communication** with **modern web deplo
 | Field Responders Onboarding & Registry (`POST`, `PATCH`, `DELETE`, `GET /{id}/onboarding-qr`) | ❌ | ✅ | `403 Forbidden` |
 | RF Gateway Status & Acoustic Audio Ingest/TX | ✅ | ✅ | `401` |
 | User & Role Management (`/api/v1/users/*`) | ❌ | ✅ Full CRUD | `403 Forbidden` |
-| Barangay Reference Data (`GET` list/detail; `PATCH` `name`/`area_km2` only — no create/delete/polygon edit) | ✅ Read-only | ✅ Read + Edit | `403` on `PATCH` |
+| Barangay Reference Data (`GET` list/detail; `PATCH` `name`/`area_km2` only — no create/delete/polygon edit; API only, no web screen) | ✅ Read-only | ✅ Read + Edit | `403` on `PATCH` |
 | Incident Type Reference Data (`GET`, `POST`, `PATCH`, `DELETE` unused custom only — 5 protected `is_system` defaults; immutable `name`) | ✅ Read-only | ✅ Create / Edit (description, color) / Delete Unused | `403` non-admin / `409` used / `422` `is_system` |
 | HQ Coordinates Settings (`PATCH /api/v1/settings`; AX.25 source fixed to `S247`) | ❌ Read-only | ✅ Read/Write | `403 Forbidden` |
 
@@ -139,7 +139,7 @@ The whole system serves one loop: **Report → Assign → Track → Close**. Mes
 - **Acceptance Criteria:**
   - `POST /api/v1/auth/login` verifies Argon2 hash and returns JWT `access_token` (1 hr) + `refresh_token` (7 days) + user object (`id`, `username`, `full_name`, `role`).
   - Excessive failed attempts trigger `429 Too Many Requests` (login rate limiting).
-  - Sidebar hides Admin links (`Users`, `Barangays`, `Incident Types` management) and Responder Onboarding / Delete buttons for `dispatcher`.
+  - Sidebar hides Admin links (`Users`, `Incident Types` management) and Responder Onboarding / Delete buttons for `dispatcher`.
   - Direct API calls by a `dispatcher` to admin-only routes return HTTP `403 Forbidden` in the unified error JSON format.
 
 ### US-02: Always-On Acoustic Mic Bridge & Incoming RF Decoding (`T1`, `T2`, `T3`)
@@ -184,10 +184,10 @@ The whole system serves one loop: **Report → Assign → Track → Close**. Mes
   - Location Beacons (`[BCN]`) append points to `responder_locations` (auto-resolving current Barangay via `ST_Contains`) and render live markers + polyline trails (default last 2 h) on Map View and Responder Detail.
 
 ### US-06: Administrative Management & Dynamic Incident Types (`admin` Only) (`B2`, `B4`, `F5`)
-- *As an `admin`, I want full CRUD over Web Users & Roles, read-only San Fernando Barangays (with name/area edits), configurable HQ coordinates, and controlled management of web-side Incident Types so field `Other` reports can be classified at HQ.*
+- *As an `admin`, I want full CRUD over Web Users & Roles, configurable HQ coordinates, and controlled management of web-side Incident Types so field `Other` reports can be classified at HQ.*
 - **Acceptance Criteria:**
   - No public self-registration route exists; only `admin` can create/edit/deactivate/delete users via `/api/v1/users`.
-  - Barangays (`/api/v1/barangays`, seeded from all 24 official PSGC San Fernando polygons in `san-fernando-barangays.geojson`) are read-only reference data with map preview; `admin` may `PATCH` only `name` / `area_km2` (no create, delete, or polygon editing).
+  - Barangays (`/api/v1/barangays`, seeded from all 24 official PSGC San Fernando polygons in `san-fernando-barangays.geojson`) are seeded read-only reference data, previewed on the Live Map and used by the incident form and filters; there is no Barangays admin screen. `admin` may `PATCH` only `name` / `area_km2` through the API (no create, delete, or polygon editing).
   - **Web-Side Incident Types (`/api/v1/incident-types`):** The 5 baseline types (`Fire`, `Flood`, `Vehicular Accident`, `Medical`, `Landslide`) are seeded with `is_system = true` (cannot be deleted, matching the fixed mobile tiles). Admin can **Create** custom 1–24 char printable ASCII names (no `|`, `[`, `]`, e.g., `Earthquake`, `Typhoon`, `Hazmat`) with a color, **Edit description/color** via `PATCH` (`name` is immutable once created; there is no deactivation), and **Delete (`DELETE`) ONLY when `is_system = false` and zero incident reports reference it** (`409 Conflict` if referenced, `422` if `is_system = true`). Admins can also promote a legitimate `Unlisted` name from a field report into an official Incident Type.
   - **Mobile `Other` Matching (No Catalog Sync):** Mobile always shows the 5 baseline tiles + **`Other`** (1–24 char free text). Incoming type names are matched case-insensitively against `incident_types.name`; a match gets that type (and its color), otherwise the report is flagged `Unlisted: <name>` for the dispatcher to reclassify with one click. Custom types are never pushed to phones (no Shared Catalog Sync QR, no `catalog_version`); phones show incoming unknown type names in a neutral grey badge.
 
@@ -309,7 +309,7 @@ S247:1:{"t":"onboard","r":{"cs":"FIRE-01","dn":"Juan Dela Cruz","tm":"Fire"}}
 | | `POST /api/v1/rf/audio-ingest` | Accepts `48 kHz` PCM/WAV audio from Always-On Mic Bridge or test upload → decodes via `rf-gateway` → idempotent dedup & persistence (Beacon / Message / Incident + `ACK` auto-note) | Auth |
 | | `GET /api/v1/rf/events` | Server-Sent Events (SSE) stream pushing new decoded packets/incidents/beacons to the UI | Auth |
 | **Admin** *(Full CRUD)* | `GET` / `POST` / `PATCH` / `DELETE /api/v1/users[/{id}]` | Full CRUD for `admin` & `dispatcher` web accounts | `admin` |
-| | `GET` / `PATCH /api/v1/barangays[/{id}]` | Barangay list/detail (with GeoJSON polygons); Admin edits `name` / `area_km2` only | Read: Auth / Write: `admin` |
+| | `GET` / `PATCH /api/v1/barangays[/{id}]` | Barangay list/detail (with GeoJSON polygons); Admin edits `name` / `area_km2` only (API only; no web screen) | Read: Auth / Write: `admin` |
 | | `GET` / `POST` / `PATCH` / `DELETE /api/v1/incident-types[/{id}]` | List all types; Admin creates custom 1–24 char names (`201 + Location`), edits description/color (`name` immutable), or deletes unused custom types (`is_system` protected) (`409` if referenced, `422` if `is_system`) | Read: Auth / Write: `admin` |
 | | `GET` / `PATCH /api/v1/settings` | HQ coordinates, web-side `tx_delay_ms`, fixed `S247` network ID | Read: Auth / Write: `admin` |
 
@@ -335,7 +335,7 @@ S247:1:{"t":"onboard","r":{"cs":"FIRE-01","dn":"Juan Dela Cruz","tm":"Fire"}}
 | 8 | `/responders` & `/responders/:id` | **Field Responders & Onboarding** | Searchable/paginated directory highlighting **`Unregistered Call Sign`** badges and an `Inactive` status chip on deactivated responders; Responder Detail with live coords & beacon trail history. **Admin-only:** `+ Onboard Responder` form, printable **Personal Onboarding QR Card** modal (`qrcode.react`), Approve/Edit/Deactivate/Delete. |
 | 9 | `/templates` | **Advisory Templates** | Paginated list & create/edit modal for reusable `≤ 175`-char APRS broadcasts; Admin-only Delete. |
 | 10 | `/rf-gateway` | **RF Gateway & Audio Test** | Live `rf-gateway` container health + graceful fallback status (`T3`), Acoustic Mic status/controls, and WAV file test uploader (for acoustic-free verification/grading). |
-| 11 | `/admin/users`, `/admin/barangays`, `/admin/incident-types`, `/settings` | **Administration & Settings** | **Admin-only** sidebar section for User/Role CRUD, read-only Barangays with map preview (edit name/area only), web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused, color), and HQ Settings (HQ coordinates, fixed `S247` network ID); Dispatcher sees personal account info in `/settings`. |
+| 11 | `/admin/users`, `/admin/incident-types`, `/settings` | **Administration & Settings** | **Admin-only** sidebar section for User/Role CRUD, web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused, color), and HQ Settings (HQ coordinates, fixed `S247` network ID); Dispatcher sees personal account info in `/settings`. |
 
 ### 8.1 Mobile Screen Map (`../mobile/`, from `design/mobile-prototype.html` direction 2a, adjusted)
 
