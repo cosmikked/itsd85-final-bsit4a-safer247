@@ -156,7 +156,7 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 
 - [x] **M.0 — Docs only:** PRD §6/§8.1/§9.1, this phase, and `AGENTS.md` §1 updated for `mobile/`.
 - [ ] **M.1 — Copy + stub:** copy the working tree of `../mobile/` (excluding `.git`, `build/`, `.gradle/`, `.idea/`, `local.properties`, `MainActivity.kt`); stub `MainActivity` shows `RxState`, received count, last sender; `aprs-core` tests pass; `assembleDebug` succeeds.
-- [ ] **M.2 — M1 type names in `aprs-core`:** `IncidentReport` carries a validated 1–24 char name; legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases kept; RX no longer drops unknown names; TX sends full baseline names; unit tests + WAV round-trip.
+- [x] **M.2 — M1 type names in `aprs-core`:** `IncidentReport` carries a validated 1–24 char name; legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases kept; RX no longer drops unknown names; TX sends full baseline names; unit tests + WAV round-trip.
 - [ ] **M.3 — Length limits:** TX enforces `[QM]` ≤ 175 and `[IR]` ≤ 155 printable-ASCII chars via shared constants; unit tests.
 - [ ] **M.4 — Design system:** `Theme.kt` tokens, bundled Archivo + IBM Plex Mono (SIL OFL), shared components, navigation skeleton, launcher icon.
 - [ ] **M.5 — M2 Onboarding:** CameraX + ML Kit scan of `S247:1`; hidden manual call-sign fallback; DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages.
