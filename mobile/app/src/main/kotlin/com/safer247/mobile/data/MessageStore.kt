@@ -29,17 +29,28 @@ class MessageStore(private val dao: MessageDao) {
     }
 
     /**
-     * Saves a quick message this phone is about to send, marked SENDING, and returns its row id so
+     * Saves a message this phone is about to send, marked SENDING, and returns its row id so
      * the result can be recorded with [markTx]. [at] is the send time; [fix] is the position that
-     * goes with it, if any.
+     * goes with it, if any. A report passes [kind] = [MessageKind.REPORT] with its [typeName] and
+     * [reportId], and [text] is its description.
      */
-    suspend fun recordOutgoing(sender: String, text: String, fix: PositionFix?, at: Instant): Long {
+    suspend fun recordOutgoing(
+        sender: String,
+        text: String,
+        fix: PositionFix?,
+        at: Instant,
+        kind: String = MessageKind.QUICK,
+        typeName: String? = null,
+        reportId: String? = null
+    ): Long {
         val id = dao.insert(
             MessageEntity(
                 receivedAtMillis = at.toEpochMilli(),
-                kind = MessageKind.QUICK,
+                kind = kind,
                 sender = sender,
                 body = text,
+                typeName = typeName,
+                reportId = reportId,
                 latitude = fix?.latitude,
                 longitude = fix?.longitude,
                 outgoing = true,

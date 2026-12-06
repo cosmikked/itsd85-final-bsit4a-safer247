@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.safer247.mobile.data.MessageEntity
 import com.safer247.mobile.data.MessageStore
+import com.safer247.mobile.data.TxStatus
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.PrimaryButton
 import com.safer247.mobile.ui.components.SecondaryButton
@@ -115,8 +116,18 @@ private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
             color = SaferColors.Ink
         )
         HorizontalDivider(color = SaferColors.Hairline)
-        DetailRow("FROM", senderLabel(row.sender))
-        DetailRow("RECEIVED", formatDateTime(Instant.ofEpochMilli(row.receivedAtMillis), zone))
+        DetailRow("FROM", if (row.outgoing) "You (${row.sender})" else senderLabel(row.sender))
+        DetailRow(if (row.outgoing) "SENT" else "RECEIVED", formatDateTime(Instant.ofEpochMilli(row.receivedAtMillis), zone))
+        if (row.outgoing) {
+            DetailRow(
+                "STATUS",
+                when (row.txStatus) {
+                    TxStatus.SENDING -> "Sending…"
+                    TxStatus.FAILED -> "Not sent"
+                    else -> "Sent"
+                }
+            )
+        }
         DetailRow("POSITION", position ?: "No position sent", mono = position != null)
         DetailRow("REPORT ID", row.reportId ?: "-", mono = true)
     }
@@ -128,7 +139,10 @@ private fun ColumnScope.ReportBody(row: MessageEntity, onReply: () -> Unit) {
             .padding(horizontal = SaferDimens.Gutter, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PrimaryButton("REPLY ON CHANNEL", onClick = onReply, modifier = Modifier.fillMaxWidth())
+        // Replying to your own report makes no sense; the Sent + Retransmit screen for it comes in M.11.
+        if (!row.outgoing) {
+            PrimaryButton("REPLY ON CHANNEL", onClick = onReply, modifier = Modifier.fillMaxWidth())
+        }
         if (position != null) {
             SecondaryButton(
                 text = if (copied) "COPIED" else "COPY COORDINATES",

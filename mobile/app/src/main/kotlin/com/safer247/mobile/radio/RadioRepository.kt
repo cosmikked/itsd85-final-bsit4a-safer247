@@ -7,6 +7,7 @@ import com.safer247.aprs.afsk.ReceivedAprsPacket
 import com.safer247.aprs.afsk.RxState
 import com.safer247.aprs.protocol.GeoPoint
 import com.safer247.aprs.protocol.Payload
+import com.safer247.mobile.data.MessageKind
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.data.TxStatus
 import com.safer247.mobile.location.PositionFix
@@ -124,14 +125,37 @@ object RadioRepository {
      * if a send is already in progress (the composer disables its button, this is the safety net).
      * [fix] is the position that goes with the message, if any; the packet carries its own time.
      */
-    fun send(payload: Payload.QuickMessage, fix: PositionFix?, store: MessageStore) {
+    fun send(payload: Payload.QuickMessage, fix: PositionFix?, store: MessageStore) =
+        launchSend(payload, fix, store) { at ->
+            store.recordOutgoing(payload.sender, payload.message, fix, at)
+        }
+
+    /**
+     * Sends an incident report the same way: saved as a report row (type, report ID and
+     * description) marked SENDING, played as audio, then marked SENT or FAILED.
+     */
+    fun send(payload: Payload.IncidentReport, fix: PositionFix?, store: MessageStore) =
+        launchSend(payload, fix, store) { at ->
+            store.recordOutgoing(
+                payload.sender, payload.description, fix, at,
+                kind = MessageKind.REPORT, typeName = payload.typeName, reportId = payload.reportId
+            )
+        }
+
+    /** The shared send: [record] saves the SENDING row and returns its id. */
+    private fun launchSend(
+        payload: Payload,
+        fix: PositionFix?,
+        store: MessageStore,
+        record: suspend (Instant) -> Long
+    ) {
         if (!_isTransmitting.compareAndSet(false, true)) return
         _lastTxError.value = null
 
         repoScope.launch {
             var rowId: Long? = null
             try {
-                rowId = store.recordOutgoing(payload.sender, payload.message, fix, Instant.now())
+                rowId = record(Instant.now())
                 transmitter.transmitPayload(
                     payload = payload,
                     location = fix?.let { GeoPoint(it.latitude, it.longitude) },

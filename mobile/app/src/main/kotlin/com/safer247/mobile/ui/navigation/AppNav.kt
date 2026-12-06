@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,13 +39,15 @@ import com.safer247.mobile.ui.message.QuickMessageScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
 import com.safer247.mobile.ui.onboarding.ManualScreen
 import com.safer247.mobile.ui.onboarding.ScanScreen
+import com.safer247.mobile.radio.ReportDraft
+import com.safer247.mobile.ui.report.ReportDescribeScreen
 import com.safer247.mobile.ui.report.ReportDetailScreen
+import com.safer247.mobile.ui.report.ReportTypeScreen
 import com.safer247.mobile.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.BottomNav
 import com.safer247.mobile.ui.components.BottomNavItem
-import com.safer247.mobile.ui.components.PrimaryButton
 import com.safer247.mobile.ui.components.SaferIcons
 import com.safer247.mobile.ui.components.SectionLabel
 import com.safer247.mobile.ui.theme.SaferColors
@@ -108,6 +111,19 @@ private fun AppNavHost(
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val back: () -> Unit = { nav.popBackStack() }
+
+    // The report being written, kept here so BACK from step 2 keeps it and a rotation does not lose it.
+    // Cleared whenever a new report is started and after one is sent.
+    var reportChoice by rememberSaveable { mutableStateOf("") }
+    var reportOtherName by rememberSaveable { mutableStateOf("") }
+    var reportText by rememberSaveable { mutableStateOf("") }
+    var reportId by rememberSaveable { mutableStateOf("") }
+    val clearReportDraft: () -> Unit = {
+        reportChoice = ""
+        reportOtherName = ""
+        reportText = ""
+        reportId = ""
+    }
 
     // A scan and the manual fallback end the same way: store the identity, then show the confirmation.
     // The confirmation shows the identity just saved, not the stored one, which updates a moment later.
@@ -178,7 +194,10 @@ private fun AppNavHost(
                     onFind = { nav.navigate(Routes.Find) },
                     onOpenReport = { id -> nav.navigate(Routes.reportDetail(id.toString())) },
                     onQuickMessage = { nav.navigate(Routes.QuickMessage) },
-                    onNewReport = { nav.navigate(Routes.ReportType) }
+                    onNewReport = {
+                        clearReportDraft()
+                        nav.navigate(Routes.ReportType)
+                    }
                 )
             }
             composable(Routes.Beacon) { Placeholder("Beacon", "M.10") }
@@ -204,13 +223,40 @@ private fun AppNavHost(
                 }
             }
             composable(Routes.ReportType) {
-                Placeholder("New report · 1 of 2", "M.9", onBack = back) {
-                    PrimaryButton("NEXT", onClick = { nav.navigate(Routes.ReportDescribe) })
-                }
+                ReportTypeScreen(
+                    choice = reportChoice,
+                    otherName = reportOtherName,
+                    onChoice = { reportChoice = it },
+                    onOtherName = { reportOtherName = it },
+                    onNext = {
+                        // The ID is made once, so BACK and NEXT again keep the same one.
+                        if (reportId.isEmpty()) reportId = ReportDraft.newReportId()
+                        nav.navigate(Routes.ReportDescribe)
+                    },
+                    onBack = back
+                )
             }
             composable(Routes.ReportDescribe) {
-                Placeholder("New report · 2 of 2", "M.9", onBack = back) {
-                    PrimaryButton("SEND REPORT", onClick = { nav.popBackStack(Routes.Feed, inclusive = false) })
+                val callSign = (identityState as? IdentityState.Present)?.identity?.callSign
+                val typeName = ReportDraft.resolveTypeName(reportChoice, reportOtherName)
+                if (callSign == null || typeName == null || reportId.isEmpty()) {
+                    // Nothing valid to describe (for example the app was restarted): start over.
+                    LaunchedEffect(Unit) { nav.popBackStack(Routes.Feed, inclusive = false) }
+                } else {
+                    ReportDescribeScreen(
+                        callSign = callSign,
+                        typeName = typeName,
+                        reportId = reportId,
+                        description = reportText,
+                        onDescription = { reportText = it },
+                        store = store,
+                        onBack = back,
+                        // The Feed shows the report going out; no separate Sending screen.
+                        onSent = {
+                            clearReportDraft()
+                            nav.popBackStack(Routes.Feed, inclusive = false)
+                        }
+                    )
                 }
             }
             composable(Routes.ReportDetail) { e ->

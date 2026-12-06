@@ -18,23 +18,8 @@ object QuickMessageDraft {
 
     const val MAX_LENGTH: Int = AprsTx.MAX_QM_LENGTH
 
-    private val LINE_BREAK = Regex("\r\n|\r|\n")
-
-    /** [text] is what the field should now hold; the flags say why it differs from what was typed. */
-    data class Cleaned(val text: String, val droppedUnsupported: Boolean, val cutToLimit: Boolean)
-
-    /**
-     * Keeps only printable ASCII (letters, digits, punctuation, space) and at most [MAX_LENGTH]
-     * characters. Emoji, accents and curly quotes cannot be carried by the radio packet, so they
-     * are dropped as they are typed instead of changing the message later. A line break (typed
-     * or pasted) becomes a space: the message is one line on the air.
-     */
-    fun clean(input: String): Cleaned {
-        val oneLine = input.replace(LINE_BREAK, " ")
-        val ascii = oneLine.filter { it.code in 0x20..0x7E }
-        val capped = ascii.take(MAX_LENGTH)
-        return Cleaned(capped, droppedUnsupported = ascii.length != oneLine.length, cutToLimit = capped.length != ascii.length)
-    }
+    /** Printable ASCII only, at most [MAX_LENGTH] characters; see [cleanPrintableAscii]. */
+    fun clean(input: String): CleanedText = cleanPrintableAscii(input, MAX_LENGTH)
 
     /** A message of only spaces is not sent. */
     fun isSendable(text: String): Boolean = text.isNotBlank()

@@ -462,8 +462,16 @@ private fun ReportRow(message: MessageEntity, stamp: String, isNew: Boolean, onC
                     Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
                 }
                 Text(message.body, style = SaferType.BodyLarge, color = SaferColors.Ink)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(senderLabel(message.sender), style = SaferType.Meta, color = SaferColors.Grey600)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    if (message.outgoing) {
+                        // A report you sent: who is in words, then how far it has got.
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("YOU", style = SaferType.CallSign, color = SaferColors.AccentTintInk)
+                            TxStatusMarker(message.txStatus)
+                        }
+                    } else {
+                        Text(senderLabel(message.sender), style = SaferType.Meta, color = SaferColors.Grey600)
+                    }
                     Text(message.reportId.orEmpty(), style = SaferType.Meta.copy(fontWeight = FontWeight.Medium), color = SaferColors.Grey700)
                 }
             }

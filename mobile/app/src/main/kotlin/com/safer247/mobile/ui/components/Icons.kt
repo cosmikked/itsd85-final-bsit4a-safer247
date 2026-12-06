@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 /**
  * The few icons the app uses, drawn as 24 x 24 outlines (2 dp round strokes). The path strings are
  * the same SVG paths as the Design canvas, so the phone and the design match, and no icon library
- * is needed for these eleven shapes.
+ * is needed for these shapes.
  */
 object SaferIcons {
     val ChevronRight by lazy { icon("ChevronRight", "M9 6l6 6-6 6") }
@@ -55,6 +55,40 @@ object SaferIcons {
             "M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"
         )
     }
+    // Incident types (New Report). Same paths as the Design canvas (option A, six bands).
+    val Fire by lazy {
+        icon("Fire", "M12 3c.8 3 4.5 5 4.5 9.2a4.5 4.5 0 0 1-9 0c0-1.6.7-2.8 1.7-3.8.3 1.3 1 2 1.7 2.3C10.6 8.3 10.8 5.4 12 3z")
+    }
+    val Flood by lazy {
+        icon(
+            "Flood",
+            "M2 7.5c2.2 0 2.2-1.6 5-1.6s2.8 1.6 5 1.6 2.8-1.6 5-1.6 2.8 1.6 5 1.6",
+            "M2 13c2.2 0 2.2-1.6 5-1.6s2.8 1.6 5 1.6 2.8-1.6 5-1.6 2.8 1.6 5 1.6",
+            "M2 18.5c2.2 0 2.2-1.6 5-1.6s2.8 1.6 5 1.6 2.8-1.6 5-1.6 2.8 1.6 5 1.6"
+        )
+    }
+    val Car by lazy {
+        icon(
+            "Car",
+            "M3 15l1.8-5a2 2 0 0 1 1.9-1.4h10.6a2 2 0 0 1 1.9 1.4L21 15v4H3z",
+            "M5.9 19a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0",
+            "M14.9 19a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0"
+        )
+    }
+    val Cross by lazy { icon("Cross", "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z") }
+    val Hill by lazy { icon("Hill", "M2 20l7-12 4 6 3-4 6 10z") }
+    val Dots by lazy { icon("Dots", "M5 12h.01M12 12h.01M19 12h.01", strokeWidth = 3.6f) }
+
+    /** The icon for a report type tile; any name that is not one of the five baseline types gets [Dots]. */
+    fun forIncidentType(typeName: String): ImageVector = when (typeName.lowercase()) {
+        "fire" -> Fire
+        "flood" -> Flood
+        "vehicular accident" -> Car
+        "medical" -> Cross
+        "landslide" -> Hill
+        else -> Dots
+    }
+
     val Setup by lazy {
         icon(
             "Setup",
