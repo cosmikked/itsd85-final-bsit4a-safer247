@@ -17,7 +17,7 @@ interface Props {
 
 export function ChannelToolbar({ filter, q, onFilter, onSearch }: Props) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b px-3 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-3">
       <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
         {CHIPS.map((c) => (
           <Toggle
@@ -32,8 +32,15 @@ export function ChannelToolbar({ filter, q, onFilter, onSearch }: Props) {
           </Toggle>
         ))}
       </div>
-      <div className="w-full sm:w-64">
-        <SearchBox id="channel-search" label="Search" placeholder="Message text, report code…" value={q} onCommit={onSearch} />
+      <div className="w-full sm:min-w-72 sm:max-w-lg sm:flex-1">
+        <SearchBox
+          hideLabel
+          id="channel-search"
+          label="Search"
+          placeholder="Search message text, report code…"
+          value={q}
+          onCommit={onSearch}
+        />
       </div>
     </div>
   );

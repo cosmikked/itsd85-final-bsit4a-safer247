@@ -11,9 +11,11 @@ interface Props {
   /** Committed (URL) value. Typing is local; `onCommit` fires after a short pause. */
   value: string;
   onCommit: (v: string) => void;
+  /** Visually hide the label while keeping it accessible to screen readers. */
+  hideLabel?: boolean;
 }
 
-export function SearchBox({ id, label, placeholder, value, onCommit }: Props) {
+export function SearchBox({ id, label, placeholder, value, onCommit, hideLabel = false }: Props) {
   const [text, setText] = useState(value);
   const debounced = useDebouncedValue(text, 300);
 
@@ -25,7 +27,9 @@ export function SearchBox({ id, label, placeholder, value, onCommit }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </Label>
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
