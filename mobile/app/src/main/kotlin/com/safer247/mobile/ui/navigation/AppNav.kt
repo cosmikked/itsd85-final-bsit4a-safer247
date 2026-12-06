@@ -7,13 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -36,10 +30,12 @@ import androidx.navigation.compose.rememberNavController
 import com.safer247.mobile.identity.Identity
 import com.safer247.mobile.identity.IdentityRepository
 import com.safer247.mobile.identity.IdentityState
-import com.safer247.mobile.ui.RadioCheckPanel
+import com.safer247.mobile.data.MessageStore
+import com.safer247.mobile.ui.feed.FeedScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
 import com.safer247.mobile.ui.onboarding.ManualScreen
 import com.safer247.mobile.ui.onboarding.ScanScreen
+import com.safer247.mobile.ui.report.ReportDetailScreen
 import com.safer247.mobile.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
 import com.safer247.mobile.ui.components.AppBar
@@ -47,10 +43,7 @@ import com.safer247.mobile.ui.components.BottomNav
 import com.safer247.mobile.ui.components.BottomNavItem
 import com.safer247.mobile.ui.components.PrimaryButton
 import com.safer247.mobile.ui.components.SaferIcons
-import com.safer247.mobile.ui.components.SecondaryButton
 import com.safer247.mobile.ui.components.SectionLabel
-import com.safer247.mobile.ui.components.StatusStrip
-import com.safer247.mobile.ui.components.TextAction
 import com.safer247.mobile.ui.theme.SaferColors
 import com.safer247.mobile.ui.theme.SaferDimens
 import com.safer247.mobile.ui.theme.SaferType
@@ -70,6 +63,7 @@ private val bottomItems = listOf(
 fun AppNav() {
     val context = LocalContext.current
     val repo = remember { IdentityRepository(context) }
+    val store = remember { MessageStore(context) }
     val identityState by repo.state.collectAsState(initial = IdentityState.Loading)
 
     // First launch starts on onboarding; a phone that already has an identity starts on the feed.
@@ -90,11 +84,11 @@ fun AppNav() {
         Box(Modifier.fillMaxSize().background(SaferColors.Screen)) // one blank frame while DataStore reads
         return
     }
-    AppNavHost(repo = repo, identityState = identityState, startRoute = start)
+    AppNavHost(repo = repo, store = store, identityState = identityState, startRoute = start)
 }
 
 @Composable
-private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, startRoute: String) {
+private fun AppNavHost(repo: IdentityRepository, store: MessageStore, identityState: IdentityState, startRoute: String) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val entry by nav.currentBackStackEntryAsState()
@@ -162,7 +156,15 @@ private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, s
                     )
                 }
             }
-            composable(Routes.Feed) { FeedPlaceholder(nav) }
+            composable(Routes.Feed) {
+                FeedScreen(
+                    store = store,
+                    onFind = { nav.navigate(Routes.Find) },
+                    onOpenReport = { id -> nav.navigate(Routes.reportDetail(id.toString())) },
+                    onQuickMessage = { nav.navigate(Routes.QuickMessage) },
+                    onNewReport = { nav.navigate(Routes.ReportType) }
+                )
+            }
             composable(Routes.Beacon) { Placeholder("Beacon", "M.10") }
             composable(Routes.Setup) {
                 SetupScreen(
@@ -192,8 +194,17 @@ private fun AppNavHost(repo: IdentityRepository, identityState: IdentityState, s
                 }
             }
             composable(Routes.ReportDetail) { e ->
-                Placeholder("Report detail", "M.6", onBack = back) {
-                    Text("id = ${e.arguments?.getString("id")}", style = SaferType.Body)
+                val id = e.arguments?.getString("id")?.toLongOrNull()
+                if (id == null) {
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    ReportDetailScreen(
+                        store = store,
+                        id = id,
+                        onBack = back,
+                        // Until Quick Message exists (M.8) this opens its placeholder.
+                        onReply = { nav.navigate(Routes.QuickMessage) }
+                    )
                 }
             }
             composable(Routes.SentMessage) { e ->
@@ -225,52 +236,6 @@ private fun Placeholder(
             SectionLabel("Placeholder")
             Text("Built in Phase $builtIn", style = SaferType.Body)
             extras()
-        }
-    }
-}
-
-/**
- * Feed placeholder: the real top bar, status strip and docked action bar, with the M.1 radio
- * check in the middle so the app keeps listening and showing received packets until M.6.
- */
-@Composable
-private fun FeedPlaceholder(nav: NavHostController) {
-    Column(Modifier.fillMaxSize().background(SaferColors.Screen)) {
-        AppBar(title = "Channel", actionLabel = "FIND", onAction = { nav.navigate(Routes.Find) })
-        StatusStrip(left = "CABLE · LISTENING", right = "BEACON OFF")
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(SaferColors.White)
-                .verticalScroll(rememberScrollState())
-                .padding(SaferDimens.Gutter),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            RadioCheckPanel()
-            SectionLabel("Dev links (removed in M.6)")
-            Row {
-                TextAction("DETAIL", onClick = { nav.navigate(Routes.reportDetail("demo")) })
-                TextAction("SENT", onClick = { nav.navigate(Routes.sentMessage("demo")) })
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(SaferColors.Screen)
-                .padding(horizontal = SaferDimens.Gutter, vertical = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            PrimaryButton(
-                "QUICK MESSAGE",
-                onClick = { nav.navigate(Routes.QuickMessage) },
-                modifier = Modifier.weight(1f)
-            )
-            SecondaryButton(
-                "REPORT",
-                onClick = { nav.navigate(Routes.ReportType) },
-                modifier = Modifier.widthIn(min = 100.dp)
-            )
         }
     }
 }

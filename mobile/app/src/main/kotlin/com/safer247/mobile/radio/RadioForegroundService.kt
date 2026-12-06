@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import com.safer247.aprs.afsk.RxState
 import com.safer247.aprs.model.AprsPacket
 import com.safer247.mobile.MainActivity
+import com.safer247.mobile.data.MessageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,7 +110,7 @@ class RadioForegroundService : Service() {
         }
 
         acquireWakeLock()
-        RadioRepository.startReceiving(serviceScope)
+        RadioRepository.startReceiving(serviceScope, MessageStore(applicationContext))
         startNotificationObservers()
 
         return START_NOT_STICKY

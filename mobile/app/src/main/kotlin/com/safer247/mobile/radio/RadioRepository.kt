@@ -7,6 +7,7 @@ import com.safer247.aprs.afsk.ReceivedAprsPacket
 import com.safer247.aprs.afsk.RxState
 import com.safer247.aprs.protocol.GeoPoint
 import com.safer247.aprs.protocol.Payload
+import com.safer247.mobile.data.MessageStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,13 +19,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.util.Log
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Process-scoped coordinator owning the single [AfskAudioReceiver] + [AfskAudioTransmitter]
- * pair and the in-memory unified RX + TX feed.
+ * pair. Received messages are saved by [MessageStore] (Room); only the transmit progress is
+ * still kept in memory in [feed] until M.8 replaces it.
  *
  * Shared between [RadioForegroundService] (background lifecycle) and the UI.
  */
@@ -73,20 +76,22 @@ object RadioRepository {
      * Starts continuous background reception on [serviceScope].
      * Idempotent when called repeatedly while already active.
      */
-    fun startReceiving(serviceScope: CoroutineScope) {
+    fun startReceiving(serviceScope: CoroutineScope, store: MessageStore) {
         synchronized(rxLock) {
             _isServiceRunning.value = true
             if (rxCollectorJob?.isActive != true) {
                 rxCollectorJob = serviceScope.launch {
                     receiver.packets.collect { received ->
-                        val item = FeedItem.Received(
-                            id = idCounter.getAndIncrement(),
-                            timestamp = received.receivedAt,
-                            packet = received.packet
-                        )
                         _receivedCount.update { it + 1 }
                         _lastReceivedSender.value = received.packet.displaySender()
-                        prependFeedItem(item)
+                        // A database error must never stop the phone from listening.
+                        try {
+                            store.record(received.packet, received.receivedAt)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.e("RadioRepository", "Could not save a received message", e)
+                        }
                     }
                 }
             }

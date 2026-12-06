@@ -21,12 +21,6 @@ sealed interface FeedItem {
     val id: Long
     val timestamp: Instant
 
-    data class Received(
-        override val id: Long,
-        override val timestamp: Instant,
-        val packet: AprsPacket
-    ) : FeedItem
-
     data class Transmitted(
         override val id: Long,
         override val timestamp: Instant,
