@@ -120,32 +120,63 @@ export default function MapView({ center, barangays, incidents, responders, fitS
           ),
       )}
 
-      {/* Dispatch links: dispatched incident → assigned responder (dashed). */}
+      {/* Dispatch links: dispatched incident → assigned responder (thick amber dashed line with white casing). */}
       {incidents.map((i) => {
         const r = i.status === "dispatched" && i.assigned_responder_id ? byId.get(i.assigned_responder_id) : undefined;
         if (!r?.latest_location) return null;
+        const linkPositions: [number, number][] = [
+          [i.lat as number, i.lng as number],
+          [r.latest_location.lat, r.latest_location.lng],
+        ];
         return (
-          <Polyline
-            key={`link-${i.id}`}
-            positions={[
-              [i.lat as number, i.lng as number],
-              [r.latest_location.lat, r.latest_location.lng],
-            ]}
-            pathOptions={{ color: "#cc2444", weight: 2, dashArray: "6 6", opacity: 0.8 }}
-            interactive={false}
-          />
+          <Fragment key={`link-${i.id}`}>
+            <Polyline
+              positions={linkPositions}
+              pathOptions={{ color: "#ffffff", weight: 6.5, dashArray: "10 8", opacity: 0.85, lineCap: "round" }}
+              interactive={false}
+            />
+            <Polyline
+              positions={linkPositions}
+              pathOptions={{ color: "#d97706", weight: 4, dashArray: "10 8", opacity: 0.95, lineCap: "round" }}
+              interactive={false}
+            />
+          </Fragment>
         );
       })}
 
       {responders.map(
         (r) =>
           r.trailInWindow.length > 1 && (
-            <Polyline
-              key={`trail-${r.id}`}
-              positions={r.trailInWindow.map((p) => [p.lat, p.lng] as [number, number])}
-              pathOptions={{ color: "#2d3137", weight: 2, opacity: 0.6 }}
-              interactive={false}
-            />
+            <Fragment key={`trail-${r.id}`}>
+              {/* White casing + high-contrast blue breadcrumb line so trails stand out over OSM roads. */}
+              <Polyline
+                positions={r.trailInWindow.map((p) => [p.lat, p.lng] as [number, number])}
+                pathOptions={{ color: "#ffffff", weight: 6, opacity: 0.85, lineCap: "round", lineJoin: "round" }}
+                interactive={false}
+              />
+              <Polyline
+                positions={r.trailInWindow.map((p) => [p.lat, p.lng] as [number, number])}
+                pathOptions={{ color: "#0284c7", weight: 3.5, opacity: 0.9, lineCap: "round", lineJoin: "round" }}
+                interactive={false}
+              />
+              {r.trailInWindow.slice(0, -1).map((p, idx) => (
+                <CircleMarker
+                  key={`trail-pt-${r.id}-${idx}`}
+                  center={[p.lat, p.lng]}
+                  radius={4}
+                  pathOptions={{ color: "#ffffff", weight: 1.5, fillColor: "#0284c7", fillOpacity: 0.95 }}
+                >
+                  <Tooltip direction="top" offset={[0, -6]}>
+                    <span className="tabular font-medium">{r.call_sign}</span>
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {timeAgo(p.recorded_at)}
+                      {p.barangay_name ? ` · ${p.barangay_name}` : ""}
+                    </span>
+                  </Tooltip>
+                </CircleMarker>
+              ))}
+            </Fragment>
           ),
       )}
 
