@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.safer247.mobile.radio.RadioForegroundService
 import com.safer247.mobile.radio.RadioRepository
+import com.safer247.mobile.ui.theme.Safer247Theme
+import com.safer247.mobile.ui.theme.SaferDimens
+import com.safer247.mobile.ui.theme.SaferType
+import com.safer247.mobile.ui.theme.ThemeSamples
 
 /**
  * Phase M.1 stub. Proves the radio layer copied from the earlier project still works:
@@ -37,7 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            Safer247Theme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     RadioStubScreen(onStartService = { RadioForegroundService.start(this) })
                 }
@@ -81,15 +86,16 @@ private fun RadioStubScreen(onStartService: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SaferDimens.Gutter),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("SAFER 247", style = MaterialTheme.typography.headlineMedium)
-        Text("Radio layer check (Phase M.1 stub)")
-        Text("Service running: $running")
-        Text("RX state: $rxState")
-        Text("Packets received: $count")
-        Text("Last sender: ${lastSender ?: "-"}")
+        Text("SAFER 247", style = SaferType.Title)
+        Text("Radio layer check (Phase M.1 stub)", style = SaferType.Body)
+        Text("Service running: $running", style = SaferType.Body)
+        Text("RX state: $rxState", style = SaferType.Body)
+        Text("Packets received: $count", style = SaferType.Body)
+        Text("Last sender: ${lastSender ?: "-"}", style = SaferType.Body)
         Button(onClick = onStartService) { Text("Start listening") }
+        ThemeSamples()
     }
 }
