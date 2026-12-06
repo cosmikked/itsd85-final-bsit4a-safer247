@@ -2,7 +2,7 @@
 
 > **Reference Spec:** [PRD.md](../PRD.md)  
 > **Target Completion:** December 1, 2026  
-> **Division of Labor:** Phases 0–5 are built in `itsd85/` (ready to commit/PR); Phase 6 covers your Ubuntu VM, GitHub Actions runner, Cloudflare Tunnel, live acoustic verification with `../mobile/`, and `v1.0` release.
+> **Division of Labor:** Phases 0–5 and Phase M (Android app in `mobile/`) are built in `itsd85/` (ready to commit/PR); Phase 6 covers your Ubuntu VM, GitHub Actions runner, Cloudflare Tunnel, live acoustic verification with `../mobile/`, and `v1.0` release.
 
 ---
 
@@ -19,7 +19,9 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [x] **S6 — Barangays:** restrict to `GET` + admin `PATCH` (`name`, `area_km2`); remove `POST`/`DELETE`.
 - [ ] **S7 — Tests:** update `backend/tests/test_phase3_*.py` for S1–S6; re-run `ruff` + `pytest --cov=app`.
 
-### Mobile (`../mobile/`, wire-compatible; no new tags)
+### Mobile (wire-compatible; no new tags) — superseded by **Phase M** below
+> The Android app now lives in `itsd85/mobile/` (radio layer copied once from the frozen `../mobile/`). M1–M6 below are tracked as increments in **Phase M** (M1 → M.2, M2 → M.5, M4 → M.7, M3 → M.9, M5 → M.10, M6 → M.11); tick them there, not here.
+
 - [ ] **M1** — Accept any 1–24 char `<TYPE_NAME>` on RX (currently dropped at `aprs-core/.../AprsRx.kt:97`); keep legacy aliases; unknown names show a neutral grey badge.
 - [ ] **M2** — Onboarding: scan `S247:1` QR + hidden "Enter call sign manually" fallback; remove hardcoded `Alpha-1` / `RPT-4A9K2M`.
 - [ ] **M3** — New Report: 6 tiles (5 baseline + `Other` free text); no photo/SSTV UI.
@@ -147,6 +149,31 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 
 ---
 
+## Phase M — Android Responder App (`mobile/`, wire-compatible with `../radio-web/` codecs)
+**Goal:** Rebuild the responder app UI screen by screen from `design/mobile-prototype.html` on top of the radio layer copied from the frozen `../mobile/` (never edited, never deleted). Locked 3-tag wire format (`[BCN]`, `[QM]`, `[IR]`), `S247` source, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK. Built and tested locally with Gradle (no CI job). Defaults: portrait only, light theme only (dark theme = future item), English, `minSdk 26`, package `com.safer247.mobile`.
+
+**Per-increment rule:** update that screen's HTML in `design/mobile-prototype.html` first, then port to Compose. Developer runs `gradlew.bat :aprs-core:testDebugUnitTest` and `gradlew.bat assembleDebug` from `mobile/`, then the manual emulator checks, and reports the output before a box is ticked.
+
+- [ ] **M.0 — Docs only:** PRD §6/§8.1/§9.1, this phase, and `AGENTS.md` §1 updated for `mobile/`.
+- [ ] **M.1 — Copy + stub:** copy the working tree of `../mobile/` (excluding `.git`, `build/`, `.gradle/`, `.idea/`, `local.properties`, `MainActivity.kt`); stub `MainActivity` shows `RxState`, received count, last sender; `aprs-core` tests pass; `assembleDebug` succeeds.
+- [ ] **M.2 — M1 type names in `aprs-core`:** `IncidentReport` carries a validated 1–24 char name; legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` aliases kept; RX no longer drops unknown names; TX sends full baseline names; unit tests + WAV round-trip.
+- [ ] **M.3 — Length limits:** TX enforces `[QM]` ≤ 175 and `[IR]` ≤ 155 printable-ASCII chars via shared constants; unit tests.
+- [ ] **M.4 — Design system:** `Theme.kt` tokens, bundled Archivo + IBM Plex Mono (SIL OFL), shared components, navigation skeleton, launcher icon.
+- [ ] **M.5 — M2 Onboarding:** CameraX + ML Kit scan of `S247:1`; hidden manual call-sign fallback; DataStore identity; hardcoded `Alpha-1` removed; re-scan never wipes messages.
+- [ ] **M.6 — Persistence + Feed + Report Detail:** Room feed; `ALL` / `REPORTS`; grey badge for unlisted types; `RadioViewModel` reshaped.
+- [ ] **M.7 — M4 Dispatch card + ACK:** pinned `DISPATCH <MY_CALL>:` card, 1-tap `ACK <RPT_CODE>`, `S247` shown as **Command Center**.
+- [ ] **M.8 — Quick Message + Sending screen:** 175-char counter, real encoder preview, ~4 s Sending state.
+- [ ] **M.9 — M3 New Report:** 6 tiles (5 baseline + `Other`), description ≤ 155, GPS auto-attached via `LocationManager`, location permission + `microphone|location` service type, real `AprsTx.generateReportId()`.
+- [ ] **M.10 — M5 Beacon:** one-shot + repeat every 5 min for 15/30/60 min; keeps listening between beacons.
+- [ ] **M.11 — M6 Retransmit:** own message/report with **Sent** + **Retransmit**.
+- [ ] **M.12 — Find + Setup:** search/filters over Room; Setup shows call sign, re-scan to change.
+- [ ] **M.13 — Lock-screen notification** polish.
+- [ ] **M.14 — Wrap-up:** README license credits (javAX25 per confirmed license, ML Kit, CameraX, Room, DataStore, fonts); Phase 6 checklist updated.
+
+**Exit Gate:** `aprs-core` tests pass; app installs and every PRD §8.1 screen works on the emulator; WAV round-trip decodes `[BCN]`, `[QM]`, `[IR]`.
+
+---
+
 ## Phase 6 — Your DevOps Deployment, Acoustic Demo Test & `v1.0` Release (`DP3–DP5`)
 **Goal:** Bring the system live on your Ubuntu VM + Cloudflare Tunnel, verify CI/CD & acoustic phone demo, and tag `v1.0` by **December 1**.
 
@@ -158,7 +185,8 @@ The PRD was simplified to the core loop **Report → Assign → Track → Close*
 - [ ] **Verify Auto-Deploy (`DP4`):** Merge a PR into `main` → confirm green CI/CD run and `GET https://<your-domain>/api/health` returns the new commit SHA + `database: connected` + `rf_gateway: connected`.
 - [ ] **Test Backup & Restore (`D4`):** Run `scripts/backup_db.sh` and test `scripts/restore_db.sh` once; record date, filename, and row counts verified.
 - [ ] **Live Defense Rehearsal:**
-  - Put Android phone (`../mobile/`) in **Airplane Mode**, test acoustic `[IR]`, `[BCN]`, and `[QM]` RX/TX against `https://<your-domain>`.
+  - Put Android phone (`mobile/`) in **Airplane Mode**, test acoustic `[IR]`, `[BCN]`, and `[QM]` RX/TX against `https://<your-domain>`.
+  - Re-check the live Direwolf decode rate with the `AudioTrack` tail fix (`playbackMarginMs = 250`, `TX_TAIL_UNITS = 5`, head-position wait) carried over from the old app; target ~95–100 %.
   - Run `docker compose stop rf-gateway` to verify the red **T3 graceful fallback banner** and safe message queueing, then `docker compose start rf-gateway`.
   - Verify `admin` vs `dispatcher` login, `403` check, and `/api/docs`.
 - [ ] **Freeze Release:** Tag `v1.0`, publish GitHub Release with live URL & demo accounts, and submit on Google Classroom.

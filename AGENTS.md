@@ -10,7 +10,8 @@ This file governs all AI coding agents working inside `itsd85/`. Read this file,
 - **Strict Code Provenance:**
   - **NEVER** read from, copy, or reuse code/UI from `../web/`.
   - Reuse **only** the verified Python APRS codecs from `../radio-web/backend/radio/` (`protocol.py`, `aprs_rx.py`, `codecs/*`).
-  - **NEVER** break wire-protocol compatibility with `../mobile/` (locked 3-tag wire format `[BCN]`, `[QM]`, `[IR]`, fixed `S247` AX.25 network source filter, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char `[QM]` / `≤ 155`-char `[IR]` body, 1–24 char `<TYPE_NAME>` with legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases).
+  - **Mobile app (`mobile/`):** the Android app lives in `itsd85/mobile/`. Its radio layer (`aprs-core`, `radio/`, `RadioViewModel`) is copied **once** from the earlier `../mobile/` project, which stays frozen: **NEVER** edit or delete `../mobile/`, and never copy its `MainActivity.kt` UI. All later mobile changes happen only in `itsd85/mobile/`. Commands that touch `mobile/` (Gradle, `adb`, copy) are developer-executed per §2.3.
+  - **NEVER** break wire-protocol compatibility between `mobile/` and the backend (locked 3-tag wire format `[BCN]`, `[QM]`, `[IR]`, fixed `S247` AX.25 network source filter, 48 kHz mono `PCM16`, Bell 202 1200-baud AFSK, `≤ 175`-char `[QM]` / `≤ 155`-char `[IR]` body, 1–24 char `<TYPE_NAME>` with legacy `FRE`/`FLD`/`VEH`/`MED`/`LND` RX aliases).
 
 ---
 

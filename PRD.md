@@ -17,7 +17,7 @@ SAFER 247 enables emergency communication and geographic situational awareness f
 
 The system reconciles **offline RF field communication** with **modern web deployment & CI/CD** through two distinct layers:
 
-1. **Field-to-Command Layer (100% Offline RF / Acoustic Audio):** Field responders use the existing Android mobile application (`../mobile/`) in offline/Airplane Mode to transmit and receive **Bell 202 1200-baud AFSK / AX.25 / APRS** audio packets (`[BCN]` Location Beacons, `[QM]` Quick Messages, `[IR]` Incident Reports) over VHF/UHF radio or acoustic coupling.
+1. **Field-to-Command Layer (100% Offline RF / Acoustic Audio):** Field responders use the Android mobile application (`mobile/`) in offline/Airplane Mode to transmit and receive **Bell 202 1200-baud AFSK / AX.25 / APRS** audio packets (`[BCN]` Location Beacons, `[QM]` Quick Messages, `[IR]` Incident Reports) over VHF/UHF radio or acoustic coupling.
 2. **Command Center Web Platform (Public HTTPS Docker Stack):** Built cleanly from scratch inside `itsd85/` (reusing only the verified Python APRS codecs from `../radio-web/backend/radio/` and disregarding `../web/`). Runs via a single `docker compose up -d` on a self-hosted Ubuntu VM inside the team's Windows laptop, exposed at a stable public HTTPS address via **Caddy + Cloudflare Tunnel**, and continuously delivered via **GitHub Actions**.
 
 ---
@@ -66,7 +66,7 @@ The system reconciles **offline RF field communication** with **modern web deplo
 | **Database & GIS** | **PostgreSQL 17 + PostGIS** | Relational database (11 tables) + spatial queries (`ST_Contains` barangay auto-resolution, `ST_Distance` nearest responders). |
 | **ORM & Migrations** | **SQLAlchemy 2.0 + GeoAlchemy2 + Alembic** | Parameterized ORM queries (SQLi protection) and versioned schema migrations. |
 | **Enabling Tech (`rf-gateway`)** | **Linux Direwolf**, **`pyham_kiss`**, **`pyham_ax25`**, SAFER 247 APRS L3 codecs | Containerized 1200-baud Bell 202 AFSK / AX.25 / APRS audio demodulator & modulator. |
-| **Mobile App (`../mobile/`)** | **Android (Kotlin + Jetpack Compose + Java DSP: `javAX25`)** | Offline field responder app transmitting/receiving acoustic APRS audio. |
+| **Mobile App (`mobile/`)** | **Android (Kotlin + Jetpack Compose + Java DSP: `javAX25`)**, CameraX + ML Kit (offline QR scan), Room + DataStore (local storage), Android `LocationManager` | Offline field responder app transmitting/receiving acoustic APRS audio. Radio layer (`aprs-core`, foreground service) was copied once from the earlier `../mobile/` project, which stays frozen as a reference; the UI is rebuilt from `design/mobile-prototype.html`. Built and tested locally (not in CI). |
 | **Testing & Linting** | **Pytest + httpx + pytest-cov**, **Ruff**, **Vitest + React Testing Library**, **ESLint** | Automated backend (`≥ 60%` coverage) & frontend tests and CI lint gates. |
 | **Containers & Proxy** | **Docker + Docker Compose + Caddy** | Single `docker compose up -d` stack; Caddy serves `/` and `/api/*` as the only open port (`:8080`). |
 | **Hosting & CI/CD** | **Ubuntu VM + Cloudflare Tunnel + GitHub Actions (self-hosted runner)** | Free stable public HTTPS URL and automated lint, test, migrate, and deploy on merge to `main`. |
@@ -79,7 +79,7 @@ The system reconciles **offline RF field communication** with **modern web deplo
 
 | Role | Platform | Real-World Persona | Primary Responsibility |
 | --- | --- | --- | --- |
-| **`responder`** | Android Mobile App (`../mobile/`) | Firefighter, medic, or rescue volunteer in the field | Operates offline over RF/acoustic audio; scans the Admin-issued Onboarding QR (or types the call sign as a fallback); sends Incident Reports, Quick Messages, and one-shot or timed-repeat Location Beacons; receives Command Center broadcasts and `DISPATCH` alerts (optional 1-tap ACK). |
+| **`responder`** | Android Mobile App (`mobile/`) | Firefighter, medic, or rescue volunteer in the field | Operates offline over RF/acoustic audio; scans the Admin-issued Onboarding QR (or types the call sign as a fallback); sends Incident Reports, Quick Messages, and one-shot or timed-repeat Location Beacons; receives Command Center broadcasts and `DISPATCH` alerts (optional 1-tap ACK). |
 | **`dispatcher`** | Command Center Web App | LDRRMO Radio Operator / 911 Dispatcher | Monitors live incoming RF packets via the always-on Acoustic Mic Bridge; triages incidents (dispatch or dismiss); picks a PostGIS-ranked nearest responder and dispatches/reassigns; tracks responder beacon trails; resolves incidents; logs operational notes; sends broadcasts; exports reports. |
 | **`admin`** | Command Center Web App | DRRMO Operations Chief / IT Admin | Holds full operational access plus exclusive administrative ownership: creates/manages Web User accounts & roles, onboards Field Responders (issuing official call signs, printing Onboarding QR cards & approving unregistered call signs), manages Incident Types, performs hard deletes, and configures HQ coordinates. |
 
@@ -337,7 +337,7 @@ S247:1:{"t":"onboard","r":{"cs":"FIRE-01","dn":"Juan Dela Cruz","tm":"Fire"}}
 | 10 | `/rf-gateway` | **RF Gateway & Audio Test** | Live `rf-gateway` container health + graceful fallback status (`T3`), Acoustic Mic status/controls, and WAV file test uploader (for acoustic-free verification/grading). |
 | 11 | `/admin/users`, `/admin/incident-types`, `/settings` | **Administration & Settings** | **Admin-only** sidebar section for User/Role CRUD, web-side Incident Types (`is_system` protected + custom 1–24 char names, delete-unused, color), and HQ Settings (HQ coordinates, fixed `S247` network ID); Dispatcher sees personal account info in `/settings`. |
 
-### 8.1 Mobile Screen Map (`../mobile/`, from `design/mobile-prototype.html` direction 2a, adjusted)
+### 8.1 Mobile Screen Map (`mobile/`, from `design/mobile-prototype.html` direction 2a, adjusted)
 
 Onboarding (scan QR + hidden manual call-sign fallback) · Feed `ALL` / `REPORTS` (with pinned red **Dispatch** card + 1-tap ACK) · Report Detail · Own Message (Sent + **Retransmit**) · Quick Message (text only) · New Report step 1 (**6 tiles**: 5 baseline + `Other`) / step 2 (description; GPS auto-attached; **no photo**) · Sending (~4 s) · Find · **Beacon** (one-shot + repeat every 5 min for 15/30/60 min, listening between beacons) · Setup (call sign display; re-scan QR to change) · Lock-screen notification.
 
@@ -352,6 +352,7 @@ itsd85/
 │   └── data/san-fernando-barangays.geojson
 ├── rf-gateway/                  # Linux Direwolf + KISS TCP + AFSK WAV encode/decode HTTP service, Dockerfile
 ├── frontend/                    # React + Vite + Tailwind + Leaflet SPA, Vitest/RTL tests, Nginx Dockerfile
+├── mobile/                      # Android responder app (Kotlin + Compose): aprs-core module (javAX25 + APRS codec), radio service, UI; built locally with Gradle, not in CI
 ├── deploy/
 │   └── Caddyfile                # Reverse proxy: /api/* -> api:8000, / -> web:80 + OWASP security headers
 ├── docs/
