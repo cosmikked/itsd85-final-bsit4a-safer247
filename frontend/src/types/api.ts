@@ -289,3 +289,43 @@ export interface AdvisoryTemplate {
   created_at: string;
   updated_at: string;
 }
+
+/** `GET /rf/status`: live health of the internal rf-gateway container. */
+export interface RfStatus {
+  status: string;
+  direwolf_running: boolean;
+  kiss_status: string;
+  rf_gateway_url: string;
+}
+
+/** One packet the backend decoded and saved during an `/rf/audio-ingest` call. */
+export interface RfIngestEvent {
+  kind: "beacon" | "quick_message" | "incident_report";
+  message_id: string;
+  responder_id: string;
+  call_sign: string;
+  is_unregistered: boolean;
+  lat: number | null;
+  lng: number | null;
+  barangay_name: string | null;
+  body?: string;
+  report_code?: string;
+  incident_id?: string;
+  incident_type_name?: string;
+  is_unlisted_type?: boolean;
+  ack_incident_id?: string | null;
+}
+
+/** `POST /rf/audio-ingest`: what the backend did with the audio. */
+export interface RfAudioIngestResult {
+  mode: string;
+  decoded_frames: number;
+  ignored_non_s247: number;
+  deduped_echoes: number;
+  created_messages: number;
+  created_beacons: number;
+  created_incidents: number;
+  deduped_incidents: number;
+  auto_notes: number;
+  events: RfIngestEvent[];
+}

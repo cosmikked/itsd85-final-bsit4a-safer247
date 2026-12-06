@@ -76,14 +76,16 @@ export function expireSession(): void {
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A File/Blob is sent as-is (audio uploads); anything else is JSON.
+  const raw = body instanceof Blob;
+  if (body !== undefined) headers["Content-Type"] = raw ? body.type || "application/octet-stream" : "application/json";
   const token = loadSession()?.access_token;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`/api/v1${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
 
   if (res.status === 401 && retry && token && path !== "/auth/login") {
@@ -99,6 +101,8 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  /** POST a file as the raw request body (e.g. a WAV for `/rf/audio-ingest`). */
+  upload: <T>(path: string, file: Blob) => request<T>("POST", path, file),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   del: (path: string) => request<void>("DELETE", path),
 };
