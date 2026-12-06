@@ -28,10 +28,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.safer247.mobile.identity.Identity
+import com.safer247.mobile.radio.RadioRepository
 import com.safer247.mobile.identity.IdentityRepository
 import com.safer247.mobile.identity.IdentityState
 import com.safer247.mobile.data.MessageStore
 import com.safer247.mobile.ui.feed.FeedScreen
+import com.safer247.mobile.ui.message.QuickMessageScreen
 import com.safer247.mobile.ui.onboarding.ConfirmScreen
 import com.safer247.mobile.ui.onboarding.ManualScreen
 import com.safer247.mobile.ui.onboarding.ScanScreen
@@ -64,6 +66,10 @@ fun AppNav() {
     val context = LocalContext.current
     val repo = remember { IdentityRepository(context) }
     val store = remember { MessageStore(context) }
+    // A send that was cut off by the app being killed never recorded its result; mark it failed.
+    LaunchedEffect(Unit) {
+        if (!RadioRepository.isTransmitting.value) store.failUnfinishedSends()
+    }
     val identityState by repo.state.collectAsState(initial = IdentityState.Loading)
 
     // First launch starts on onboarding; a phone that already has an identity starts on the feed.
@@ -174,8 +180,17 @@ private fun AppNavHost(repo: IdentityRepository, store: MessageStore, identitySt
             }
             composable(Routes.Find) { Placeholder("Find", "M.12", onBack = back) }
             composable(Routes.QuickMessage) {
-                Placeholder("Quick message", "M.8", onBack = back) {
-                    PrimaryButton("SEND", onClick = { nav.navigate(Routes.Sending) })
+                val callSign = (identityState as? IdentityState.Present)?.identity?.callSign
+                if (callSign == null) {
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    QuickMessageScreen(
+                        callSign = callSign,
+                        store = store,
+                        onBack = back,
+                        // The Feed shows the message going out; no separate Sending screen.
+                        onSent = { nav.popBackStack(Routes.Feed, inclusive = false) }
+                    )
                 }
             }
             composable(Routes.ReportType) {
@@ -185,12 +200,7 @@ private fun AppNavHost(repo: IdentityRepository, store: MessageStore, identitySt
             }
             composable(Routes.ReportDescribe) {
                 Placeholder("New report · 2 of 2", "M.9", onBack = back) {
-                    PrimaryButton("SEND REPORT", onClick = { nav.navigate(Routes.Sending) })
-                }
-            }
-            composable(Routes.Sending) {
-                Placeholder("Sending…", "M.8") {
-                    PrimaryButton("DONE", onClick = { nav.popBackStack(Routes.Feed, inclusive = false) })
+                    PrimaryButton("SEND REPORT", onClick = { nav.popBackStack(Routes.Feed, inclusive = false) })
                 }
             }
             composable(Routes.ReportDetail) { e ->

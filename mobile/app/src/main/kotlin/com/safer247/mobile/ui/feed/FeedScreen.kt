@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.safer247.aprs.afsk.RxState
 import com.safer247.mobile.data.MessageEntity
 import com.safer247.mobile.data.MessageStore
+import com.safer247.mobile.data.TxStatus
 import com.safer247.mobile.radio.RadioRepository
 import com.safer247.mobile.ui.components.AppBar
 import com.safer247.mobile.ui.components.PrimaryButton
@@ -98,6 +99,7 @@ fun FeedScreen(
     val mic = rememberRadioStarter()
     val rxState by RadioRepository.rxState.collectAsState()
     val channelBusy by RadioRepository.isChannelBusy.collectAsState()
+    val txError by RadioRepository.lastTxError.collectAsState()
     // null = the database has not answered yet (shows nothing, instead of flashing "Nothing heard").
     val all: List<MessageEntity>? by store.all.collectAsState(initial = null)
     val reports: List<MessageEntity>? by store.reports.collectAsState(initial = null)
@@ -114,7 +116,7 @@ fun FeedScreen(
         if (known == null) {
             knownNewestId = newest
         } else if (newest > known) {
-            fresh.addAll(list.filter { it.id > known }.map { it.id })
+            fresh.addAll(list.filter { it.id > known && !it.outgoing }.map { it.id })
             knownNewestId = newest
         }
     }
@@ -141,7 +143,8 @@ fun FeedScreen(
         AppBar(title = "Channel", actionLabel = "FIND", onAction = onFind)
         FeedTabs(selected = tab, reportCount = reports?.size ?: 0, onSelect = { tab = it })
         StatusStrip(left = strip, right = "BEACON OFF", dotColor = dot)
-        if (!mic.granted) MicOffBanner(onTurnOn = mic.request)
+        if (!mic.granted) AlertBanner("Microphone is off. You will not hear the radio.", "TURN ON", mic.request)
+        txError?.let { AlertBanner(it, "DISMISS", RadioRepository::dismissTxError) }
 
         val rows = if (tab == FeedTab.All) all else reports
         Box(Modifier.weight(1f).fillMaxWidth().background(SaferColors.White)) {
@@ -194,6 +197,10 @@ private fun FeedList(
             .collect { atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
 
+    // A message the user has just sent always brings the list back to the top, so they see it go out.
+    val newestIsOwn = rows.firstOrNull()?.outgoing == true
+    LaunchedEffect(newestId) { if (newestIsOwn) atTop = true }
+
     // Everything newer than this id counts as "not seen yet" while the user is scrolled away.
     var seenId by remember { mutableLongStateOf(newestId) }
     LaunchedEffect(newestId, atTop) {
@@ -202,7 +209,7 @@ private fun FeedList(
             listState.scrollToItem(0) // keep the newest message in view
         }
     }
-    val unseen = if (atTop) 0 else rows.count { it.id > seenId }
+    val unseen = if (atTop) 0 else rows.count { it.id > seenId && !it.outgoing }
 
     val now = Instant.now()
     val zone = ZoneId.systemDefault()
@@ -315,7 +322,7 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolea
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                senderLabel(message.sender),
+                if (message.outgoing) "YOU" else senderLabel(message.sender),
                 style = SaferType.CallSign,
                 color = SaferColors.Ink,
                 modifier = Modifier.widthIn(min = 50.dp, max = 92.dp)
@@ -323,11 +330,22 @@ private fun QuickMessageRow(message: MessageEntity, stamp: String, isNew: Boolea
             Text(message.body, style = SaferType.Body, color = SaferColors.Ink, modifier = Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(stamp, style = SaferType.Meta, color = SaferColors.Grey600)
-                if (isNew) NewMarker()
+                if (message.outgoing) TxStatusMarker(message.txStatus) else if (isNew) NewMarker()
             }
         }
         HorizontalDivider(color = SaferColors.Hairline)
     }
+}
+
+/** How a message this phone sent is doing, in words (never colour alone). */
+@Composable
+private fun TxStatusMarker(status: String?) {
+    val (label, color) = when (status) {
+        TxStatus.SENDING -> "SENDING…" to SaferColors.Grey700
+        TxStatus.FAILED -> "FAILED" to SaferColors.AlertText
+        else -> "SENT" to SaferColors.AllowedInk
+    }
+    Text(label, style = SaferType.SectionLabel, color = color)
 }
 
 /**
@@ -394,9 +412,9 @@ private fun EmptyFeed(tab: FeedTab, listening: Boolean) {
     }
 }
 
-/** Shown while the microphone permission is off: without it the phone hears nothing. */
+/** A one-line red notice with one word-button: the microphone being off, or a send that failed. */
 @Composable
-private fun MicOffBanner(onTurnOn: () -> Unit) {
+private fun AlertBanner(message: String, actionLabel: String, onAction: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -405,12 +423,12 @@ private fun MicOffBanner(onTurnOn: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "Microphone is off. You will not hear the radio.",
+            message,
             style = SaferType.Body,
             color = SaferColors.AlertInk,
             modifier = Modifier.weight(1f).padding(vertical = 10.dp)
         )
-        TextAction("TURN ON", onClick = onTurnOn)
+        TextAction(actionLabel, onClick = onAction)
     }
     HorizontalDivider(color = SaferColors.AlertBorder)
 }

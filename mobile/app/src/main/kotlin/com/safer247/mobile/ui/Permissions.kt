@@ -40,20 +40,27 @@ class PermissionUi(
  * The state is re-read every time the app returns to the screen, so it is right after the user
  * comes back from Settings.
  *
+ * [alsoRequest] lists permissions that must be asked for in the same dialog (Android 12+ requires
+ * precise and approximate location together).
+ *
  * Android stops showing the permission dialog after the user has refused twice. We notice that
  * (no rationale left after a refusal) and switch [PermissionUi.request] to open Settings instead,
  * so the button never silently does nothing.
  */
 @Composable
-fun rememberPermission(permission: String?, isGranted: (Context) -> Boolean): PermissionUi {
+fun rememberPermission(
+    permission: String?,
+    alsoRequest: List<String> = emptyList(),
+    isGranted: (Context) -> Boolean
+): PermissionUi {
     val context = LocalContext.current
     val latestIsGranted by rememberUpdatedState(isGranted)
     var granted by remember { mutableStateOf(isGranted(context)) }
     var refusedThisSession by remember { mutableStateOf(false) }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         granted = latestIsGranted(context)
-        if (!ok) refusedThisSession = true
+        if (permission != null && results[permission] != true) refusedThisSession = true
     }
 
     val owner = remember(context) { context.findLifecycleOwner() }
@@ -73,7 +80,11 @@ fun rememberPermission(permission: String?, isGranted: (Context) -> Boolean): Pe
         )
 
     return PermissionUi(granted, needsSettings) {
-        if (needsSettings || permission == null) openAppSettings(context) else launcher.launch(permission)
+        if (needsSettings || permission == null) {
+            openAppSettings(context)
+        } else {
+            launcher.launch((listOf(permission) + alsoRequest).toTypedArray())
+        }
     }
 }
 

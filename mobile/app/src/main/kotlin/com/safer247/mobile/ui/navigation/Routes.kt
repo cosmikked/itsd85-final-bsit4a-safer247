@@ -4,8 +4,8 @@ package com.safer247.mobile.ui.navigation
  * Every screen in PRD §8.1 as a route string. Plain strings are used on purpose: it avoids adding
  * the serialization plugin just for type-safe routes, and there are only a dozen screens.
  *
- * `Report` has two steps and `Sending` is shared by Quick Message and New Report. The lock-screen
- * notification (S12) is a notification, not a route.
+ * `Report` has two steps. There is no Sending screen: a message goes out from the Feed, where its own
+ * row shows Sending, then Sent. The lock-screen notification (S12) is a notification, not a route.
  */
 object Routes {
     const val Onboarding = "onboarding" // M.5: scan the card (prototype O1)
@@ -18,7 +18,6 @@ object Routes {
     const val QuickMessage = "quick-message" // M.8
     const val ReportType = "report/type" // M.9, step 1 of 2
     const val ReportDescribe = "report/describe" // M.9, step 2 of 2
-    const val Sending = "sending" // M.8
 
     const val ReportDetail = "reports/{id}" // M.6
     const val SentMessage = "sent/{id}" // M.11

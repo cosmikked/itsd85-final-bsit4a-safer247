@@ -8,10 +8,13 @@ import com.safer247.aprs.afsk.RxState
 import com.safer247.aprs.protocol.GeoPoint
 import com.safer247.aprs.protocol.Payload
 import com.safer247.mobile.data.MessageStore
+import com.safer247.mobile.data.TxStatus
+import com.safer247.mobile.location.PositionFix
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,27 +22,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.util.Log
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Process-scoped coordinator owning the single [AfskAudioReceiver] + [AfskAudioTransmitter]
- * pair. Received messages are saved by [MessageStore] (Room); only the transmit progress is
- * still kept in memory in [feed] until M.8 replaces it.
+ * pair. Received messages and the messages this phone sends are both saved by [MessageStore]
+ * (Room); the Feed shows them, including how far a send has got.
  *
  * Shared between [RadioForegroundService] (background lifecycle) and the UI.
  */
 object RadioRepository {
 
-    private const val MAX_FEED_ITEMS = 500
-
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val receiver = AfskAudioReceiver()
     private val transmitter = AfskAudioTransmitter()
 
-    private val idCounter = AtomicLong(1L)
     private val appInForeground = AtomicBoolean(false)
     private val rxLock = Any()
 
@@ -62,8 +62,14 @@ object RadioRepository {
     private val _isTransmitting = MutableStateFlow(false)
     val isTransmitting: StateFlow<Boolean> = _isTransmitting.asStateFlow()
 
-    private val _feed = MutableStateFlow<List<FeedItem>>(emptyList())
-    val feed: StateFlow<List<FeedItem>> = _feed.asStateFlow()
+    private val _lastTxError = MutableStateFlow<String?>(null)
+
+    /** A one-line reason the last send failed, shown on the Feed until dismissed. Null when none. */
+    val lastTxError: StateFlow<String?> = _lastTxError.asStateFlow()
+
+    fun dismissTxError() {
+        _lastTxError.value = null
+    }
 
     val isAppInForeground: Boolean
         get() = appInForeground.get()
@@ -110,92 +116,39 @@ object RadioRepository {
     }
 
     /**
-     * Transmits a single APRS packet immediately on click.
-     * Automatically mutes RX for the playback duration + [AfskConfig.TX_MUTE_TAIL_MS] settle tail
-     * and records live TX progress in [feed].
+     * Sends [payload] now. The message is saved first (marked SENDING) so the Feed shows it at once,
+     * then played as audio; the same row then becomes SENT or FAILED. The radio is muted for
+     * the playback plus [AfskConfig.TX_MUTE_TAIL_MS] so the phone does not hear itself.
+     *
+     * Runs on the repository's own scope, so leaving the composer does not cancel it. Does nothing
+     * if a send is already in progress (the composer disables its button, this is the safety net).
+     * [fix] is the position that goes with the message, if any; the packet carries its own time.
      */
-    fun transmit(
-        mode: PayloadMode,
-        payload: Payload,
-        location: GeoPoint?,
-        previewTnc2: String
-    ) {
+    fun send(payload: Payload.QuickMessage, fix: PositionFix?, store: MessageStore) {
         if (!_isTransmitting.compareAndSet(false, true)) return
-
-        val itemId = idCounter.getAndIncrement()
-        val initialItem = FeedItem.Transmitted(
-            id = itemId,
-            timestamp = Instant.now(),
-            mode = mode,
-            payload = payload,
-            includeGps = location != null,
-            tnc2 = previewTnc2,
-            frameBytes = null,
-            status = TxStatus.Sending
-        )
-        prependFeedItem(initialItem)
+        _lastTxError.value = null
 
         repoScope.launch {
+            var rowId: Long? = null
             try {
-                val encoded = transmitter.transmitPayload(
+                rowId = store.recordOutgoing(payload.sender, payload.message, fix, Instant.now())
+                transmitter.transmitPayload(
                     payload = payload,
-                    location = location,
+                    location = fix?.let { GeoPoint(it.latitude, it.longitude) },
+                    timestamp = fix?.let { Instant.ofEpochMilli(it.atMillis) } ?: Instant.now(),
                     setRxMuted = { muted -> receiver.mutedForTx = muted },
                     muteTailMs = AfskConfig.TX_MUTE_TAIL_MS
                 )
-                updateTxItem(itemId) { item ->
-                    item.copy(
-                        tnc2 = encoded.tnc2,
-                        frameBytes = encoded.ax25Bytes.size,
-                        status = TxStatus.AudioComplete
-                    )
-                }
+                store.markTx(rowId, TxStatus.SENT)
             } catch (e: CancellationException) {
-                updateTxItem(itemId) { item ->
-                    item.copy(status = TxStatus.Failed("Transmission canceled."))
-                }
+                rowId?.let { withContext(NonCancellable) { store.markTx(it, TxStatus.FAILED) } }
                 throw e
             } catch (e: Exception) {
-                updateTxItem(itemId) { item ->
-                    item.copy(status = TxStatus.Failed(e.message ?: "Transmission failed."))
-                }
+                Log.e("RadioRepository", "Send failed", e)
+                _lastTxError.value = "Could not send. Check the speaker volume and try again."
+                rowId?.let { store.markTx(it, TxStatus.FAILED) }
             } finally {
                 _isTransmitting.value = false
-            }
-        }
-    }
-
-    fun clearFeed() {
-        _feed.value = emptyList()
-        _receivedCount.value = 0
-        _lastReceivedSender.value = null
-    }
-
-    private fun prependFeedItem(item: FeedItem) {
-        _feed.update { current ->
-            val updated = ArrayList<FeedItem>(minOf(current.size + 1, MAX_FEED_ITEMS))
-            updated.add(item)
-            val limit = MAX_FEED_ITEMS - 1
-            if (current.size <= limit) {
-                updated.addAll(current)
-            } else {
-                updated.addAll(current.subList(0, limit))
-            }
-            updated
-        }
-    }
-
-    private fun updateTxItem(
-        id: Long,
-        transform: (FeedItem.Transmitted) -> FeedItem.Transmitted
-    ) {
-        _feed.update { list ->
-            list.map { entry ->
-                if (entry is FeedItem.Transmitted && entry.id == id) {
-                    transform(entry)
-                } else {
-                    entry
-                }
             }
         }
     }

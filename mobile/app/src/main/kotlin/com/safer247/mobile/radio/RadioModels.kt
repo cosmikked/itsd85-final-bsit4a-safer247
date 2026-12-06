@@ -2,36 +2,6 @@ package com.safer247.mobile.radio
 
 import com.safer247.aprs.model.AprsPacket
 import com.safer247.aprs.protocol.Payload
-import java.time.Instant
-
-enum class PayloadMode(val label: String) {
-    QUICK_MESSAGE("Quick Msg"),
-    INCIDENT_REPORT("Incident"),
-    BEACON("Beacon")
-}
-
-sealed interface TxStatus {
-    data object Idle : TxStatus
-    data object Sending : TxStatus
-    data object AudioComplete : TxStatus
-    data class Failed(val error: String) : TxStatus
-}
-
-sealed interface FeedItem {
-    val id: Long
-    val timestamp: Instant
-
-    data class Transmitted(
-        override val id: Long,
-        override val timestamp: Instant,
-        val mode: PayloadMode,
-        val payload: Payload,
-        val includeGps: Boolean,
-        val tnc2: String,
-        val frameBytes: Int?,
-        val status: TxStatus
-    ) : FeedItem
-}
 
 /** Human-readable sender or source label for notifications and compact summaries. */
 fun AprsPacket.displaySender(): String = when (this) {

@@ -9,13 +9,22 @@ object MessageKind {
     const val REPORT = "IR"
 }
 
+/** How far a message this phone sent has got. Stored as these words. */
+object TxStatus {
+    const val SENDING = "SENDING"
+    const val SENT = "SENT"
+    const val FAILED = "FAILED"
+}
+
 /**
- * One message heard on the radio, as stored on the phone. Only SAFER 247 quick messages and
- * incident reports are kept (see [toMessageEntity]).
+ * One message in the feed: heard on the radio, or sent by this phone ([outgoing]). Only SAFER 247
+ * quick messages and incident reports are kept (see [toMessageEntity]).
  *
  * [body] is the message text for a quick message and the description for a report; the three
  * report-only fields are null for a quick message. Coordinates are null when the sender's phone
- * had no GPS fix.
+ * had no GPS fix. For a message this phone sent, [sender] is its own call sign, [receivedAtMillis]
+ * is the time it was sent, and [txStatus] says whether it is still going out, went out, or failed;
+ * for a message heard on the radio [outgoing] is false and [txStatus] is null.
  */
 @Entity(tableName = "messages")
 data class MessageEntity(
@@ -27,7 +36,9 @@ data class MessageEntity(
     val typeName: String? = null,
     val reportId: String? = null,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    val outgoing: Boolean = false,
+    val txStatus: String? = null
 ) {
     val isReport: Boolean get() = kind == MessageKind.REPORT
 }

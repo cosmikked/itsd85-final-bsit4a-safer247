@@ -21,9 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.safer247.mobile.identity.Identity
+import com.safer247.mobile.location.LocationProvider
 import com.safer247.mobile.ui.components.ActionButton
 import com.safer247.mobile.ui.components.ActionKind
 import com.safer247.mobile.ui.components.IdentityCard
@@ -48,7 +51,6 @@ import com.safer247.mobile.ui.theme.SaferType
  * whether the permissions the radio depends on are still on. Everything here is something the
  * responder can act on; fixed facts (the channel, "no internet") are deliberately left out.
  *
- * The Location row joins the list in M.9, when the app starts asking for it.
  */
 @Composable
 fun SetupScreen(
@@ -63,6 +65,13 @@ fun SetupScreen(
     val notifications = rememberPermission(
         permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
     ) { NotificationManagerCompat.from(it).areNotificationsEnabled() }
+
+    val context = LocalContext.current
+    val locationProvider = remember { LocationProvider(context) }
+    val location = rememberPermission(
+        permission = Manifest.permission.ACCESS_FINE_LOCATION,
+        alsoRequest = listOf(Manifest.permission.ACCESS_COARSE_LOCATION)
+    ) { locationProvider.hasPermission() }
 
     Column(
         Modifier
@@ -126,6 +135,14 @@ fun SetupScreen(
                 reasonOff = "Off: you will not be alerted",
                 granted = notifications.granted,
                 onTurnOn = notifications.request
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = SaferColors.Hairline)
+            PermissionRow(
+                name = "Location",
+                reasonOn = "Send your position with messages",
+                reasonOff = "Off: messages go without your position",
+                granted = location.granted,
+                onTurnOn = location.request
             )
         }
         Spacer(Modifier.height(24.dp))

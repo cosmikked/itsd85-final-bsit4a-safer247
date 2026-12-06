@@ -21,6 +21,13 @@ interface MessageDao {
     @Insert
     suspend fun insert(message: MessageEntity): Long
 
+    @Query("UPDATE messages SET txStatus = :status WHERE id = :id")
+    suspend fun setTxStatus(id: Long, status: String)
+
+    /** Any message still marked SENDING was cut off (the app was killed mid-send): it did not finish. */
+    @Query("UPDATE messages SET txStatus = 'FAILED' WHERE txStatus = 'SENDING'")
+    suspend fun failUnfinished()
+
     /** Deletes everything except the newest [keep] rows. */
     @Query(
         "DELETE FROM messages WHERE id NOT IN " +

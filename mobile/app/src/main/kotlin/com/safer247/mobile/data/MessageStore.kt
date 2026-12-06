@@ -2,6 +2,7 @@ package com.safer247.mobile.data
 
 import android.content.Context
 import com.safer247.aprs.model.AprsPacket
+import com.safer247.mobile.location.PositionFix
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -26,6 +27,34 @@ class MessageStore(private val dao: MessageDao) {
         dao.trim(KEEP)
         return true
     }
+
+    /**
+     * Saves a quick message this phone is about to send, marked SENDING, and returns its row id so
+     * the result can be recorded with [markTx]. [at] is the send time; [fix] is the position that
+     * goes with it, if any.
+     */
+    suspend fun recordOutgoing(sender: String, text: String, fix: PositionFix?, at: Instant): Long {
+        val id = dao.insert(
+            MessageEntity(
+                receivedAtMillis = at.toEpochMilli(),
+                kind = MessageKind.QUICK,
+                sender = sender,
+                body = text,
+                latitude = fix?.latitude,
+                longitude = fix?.longitude,
+                outgoing = true,
+                txStatus = TxStatus.SENDING
+            )
+        )
+        dao.trim(KEEP)
+        return id
+    }
+
+    /** Records how a send ended: [TxStatus.SENT] or [TxStatus.FAILED]. */
+    suspend fun markTx(id: Long, status: String) = dao.setTxStatus(id, status)
+
+    /** Called once when the app starts: a send that was cut off by the app being killed did not finish. */
+    suspend fun failUnfinishedSends() = dao.failUnfinished()
 
     companion object {
         const val KEEP = 500
